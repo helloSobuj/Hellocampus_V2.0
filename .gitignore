@@ -1,0 +1,10 @@
+# Agent / local tooling state
+.commandcode/
+
+# Headless browser test artifacts
+_edge-profile*/
+_check*.png
+
+# OS files
+Thumbs.db
+.DS_Store
