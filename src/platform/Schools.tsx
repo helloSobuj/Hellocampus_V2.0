@@ -1,44 +1,54 @@
+import { SchoolLogo } from "./SchoolProfile";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { DataTable } from "../shared/DataTable";
 import { Heading, Icon, Modal, useLocale } from "../shared/ui";
 import { plans, downloadCsv, type School } from "./demo";
+import { districts } from "./map/bangladesh";
 
 export function Schools({
   schools,
+  district,
+  clearDistrict,
   filter,
   setFilter,
   update,
+  selectSchool,
   query,
   setQuery,
 }: {
   query: string;
   setQuery: (v: string) => void;
   schools: School[];
+  district: string;
+  clearDistrict: () => void;
   filter: string;
   setFilter: (v: string) => void;
-  update: (school: School) => void;
+  update: (school: School) => boolean;
+  selectSchool: (school: School) => void;
 }) {
-  const { t, num } = useLocale();
+  const { t, num, bn } = useLocale();
+  const selectedDistrict = districts.find((entry) => entry.name === district);
 
   const [action, setAction] = useState<{
-    mode: "view" | "edit" | "status";
+    mode: "edit" | "status";
     school: School;
   }>();
   const list = useMemo(
     () =>
       schools.filter(
         (s) =>
+          (!district || district === s.district) &&
           (!filter ||
             filter === s.plan ||
             filter === (s.suspended ? "suspended" : "active")) &&
-          [s.name, s.city, s.id]
+          [s.name, s.city, s.district, s.id]
             .join(" ")
             .toLowerCase()
             .includes(query.trim().toLowerCase()),
       ),
-    [schools, filter, query],
+    [schools, district, filter, query],
   );
   const status = (s: School) =>
     s.suspended ? t("Suspended", "স্থগিত") : t("Active", "সক্রিয়");
@@ -75,11 +85,20 @@ export function Schools({
           ))}
         </select>
       </Heading>
+      {district && (
+        <a className="link" href="#school-map">
+          {t("District", "জেলা")} ·{" "}
+          {bn ? (selectedDistrict?.bangla ?? district) : district}
+        </a>
+      )}
       <input
         className="input"
         type="search"
         aria-label={t("Search schools", "স্কুল খুঁজুন")}
-        placeholder={t("Search by name, city or ID", "নাম, শহর বা আইডি খুঁজুন")}
+        placeholder={t(
+          "Search by name, district or ID",
+          "নাম, জেলা বা আইডি খুঁজুন",
+        )}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
@@ -87,6 +106,7 @@ export function Schools({
         data={list}
         identify={(s) => s.name}
         clear={() => {
+          clearDistrict();
           setFilter("");
           setQuery("");
         }}
@@ -95,17 +115,8 @@ export function Schools({
             accessorKey: "name",
             header: label,
             cell: ({ row: { original: s } }) => (
-              <button
-                className="identity"
-                onClick={() => setAction({ mode: "view", school: s })}
-              >
-                <span className="avatar">
-                  {s.name
-                    .split(" ")
-                    .slice(0, 2)
-                    .map((n) => n[0])
-                    .join("")}
-                </span>
+              <button className="identity" onClick={() => selectSchool(s)}>
+                <SchoolLogo school={s} />
                 <span>
                   {s.name}
                   <small>
@@ -132,7 +143,7 @@ export function Schools({
           },
         ]}
         actions={(school) => [
-          [view, () => setAction({ mode: "view", school })],
+          [view, () => selectSchool(school)],
           [
             edit,
             () => {
@@ -154,13 +165,7 @@ export function Schools({
       />
       {current && (
         <Modal
-          title={
-            action.mode === "view"
-              ? view
-              : action.mode === "edit"
-                ? edit
-                : toggle(current)
-          }
+          title={action.mode === "edit" ? edit : toggle(current)}
           close={() => setAction(undefined)}
         >
           {action.mode === "edit" ? (
@@ -170,14 +175,14 @@ export function Schools({
                   .string()
                   .trim()
                   .min(2)
-                  .max(70)
+                  .max(100)
                   .safeParse(values.name);
                 if (!parsed.success)
                   return setError("name", {
-                    message: t("Use 2–70 characters", "২–৭০ অক্ষর লিখুন"),
+                    message: t("Use 2–100 characters", "২–১০০ অক্ষর লিখুন"),
                   });
-                update({ ...current, ...values, name: parsed.data });
-                setAction(undefined);
+                if (update({ ...current, ...values, name: parsed.data }))
+                  setAction(undefined);
               })}
             >
               <label>
@@ -223,8 +228,8 @@ export function Schools({
                   <button
                     className="btn-primary"
                     onClick={() => {
-                      update({ ...current, suspended: !current.suspended });
-                      setAction(undefined);
+                      if (update({ ...current, suspended: !current.suspended }))
+                        setAction(undefined);
                     }}
                   >
                     {toggle(current)}

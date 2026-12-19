@@ -1,0 +1,137 @@
+.school-map-card {
+  grid-column: 1 / -1;
+  scroll-margin-top: calc(var(--topbar-h) + 18px);
+}
+
+.school-map-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 20px;
+}
+
+.school-map-stage {
+  display: grid;
+  place-items: center;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 8px;
+}
+
+.school-map-figure {
+  position: relative;
+  width: min(100%, 310px);
+}
+
+.school-map-figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.school-map-figure path {
+  fill: var(--green-soft);
+  stroke: var(--green);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.school-map-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  padding-inline: 4px;
+  border-radius: 50%;
+  background: var(--green-deep);
+  border: 2px solid var(--surface);
+  color: var(--surface);
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 0 0 1px var(--green-deep);
+}
+
+.school-map-marker:is(:hover, [aria-pressed="true"]) {
+  background: var(--surface);
+  color: var(--green-deep);
+}
+
+.school-map-controls label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.school-map-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 7px;
+  margin: 16px 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.school-map-summary strong {
+  margin-inline-start: auto;
+  font-size: 28px;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.school-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.school-map-districts button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: start;
+}
+
+.school-map-districts button:hover {
+  background: var(--surface-soft);
+}
+.school-map-districts i {
+  color: var(--green);
+}
+
+.school-map-note {
+  color: var(--ink-3);
+  margin-top: 12px;
+  font-size: 12px;
+}
+
+.school-map-note a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  .school-map-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .school-map-controls {
+    grid-row: 1;
+  }
+  .school-map-districts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .school-map-marker {
+    min-width: 28px;
+    height: 28px;
+  }
+}

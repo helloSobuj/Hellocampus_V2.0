@@ -1,12 +1,35 @@
+import { z } from "zod";
+
 export const plans = ["Professional", "Basic", "Enterprise", "Free"] as const;
 export type Plan = (typeof plans)[number];
-export type School = {
-  id: number;
-  name: string;
-  city: string;
-  plan: Plan;
-  users: number;
-  suspended: boolean;
+const profileSchema = z.object({
+  type: z.string(),
+  code: z.string(),
+  address: z.string(),
+  phone: z.string(),
+  email: z.string(),
+  brandColor: z.string().regex(/^#[0-9a-f]{6}$/i),
+  logo: z.string().startsWith("data:image/png;base64,").optional(),
+  adminName: z.string(),
+  adminEmail: z.string(),
+  adminPhone: z.string(),
+});
+const schoolSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string(),
+  city: z.string(),
+  district: z.string(),
+  plan: z.enum(plans),
+  users: z.number(),
+  suspended: z.boolean(),
+  profile: profileSchema.optional(),
+});
+export type School = z.infer<typeof schoolSchema>;
+export type SchoolDraft = Pick<
+  School,
+  "name" | "city" | "district" | "plan"
+> & {
+  profile: z.infer<typeof profileSchema>;
 };
 const names = [
   "Sunrise Model School",
@@ -31,18 +54,50 @@ const cities = [
 const schools: School[] = Array.from({ length: 128 }, (_, i) => {
   const group = Math.floor(i / names.length);
   const rank = (i * 53) % 128;
+  const location = cities[(group + i) % cities.length];
   return {
     id: 128 - i,
     name: names[i % 8] + (group ? " · Campus " + (group + 1) : ""),
-    city: cities[(group + i) % 8],
+    city: location,
+    district: location,
     plan: plans[rank < 54 ? 0 : rank < 92 ? 1 : rank < 116 ? 2 : 3],
     users: 125 + ((i * 137) % 850),
     suspended: i % 23 === 3,
   };
 });
+const storageKey = "hellocampus.demo-school-records";
+
+function savedSchools() {
+  const saved = localStorage.getItem(storageKey);
+  return saved ? schoolSchema.array().parse(JSON.parse(saved)) : [];
+}
+
 export async function getSchools() {
-  await new Promise((resolve) => setTimeout(resolve, 180));
-  return schools;
+  const records = new Map(schools.map((school) => [school.id, school]));
+  for (const school of savedSchools()) records.set(school.id, school);
+  return [...records.values()].sort((a, b) => b.id - a.id);
+}
+
+export function saveSchool(schoolOrDraft: School | SchoolDraft) {
+  const records = savedSchools();
+  const school: School =
+    "id" in schoolOrDraft
+      ? schoolOrDraft
+      : {
+          ...schoolOrDraft,
+          id:
+            Math.max(schools.length, ...records.map((record) => record.id)) + 1,
+          users: 0,
+          suspended: false,
+        };
+  localStorage.setItem(
+    storageKey,
+    JSON.stringify([
+      school,
+      ...records.filter((record) => record.id !== school.id),
+    ]),
+  );
+  return school;
 }
 export const revenue = [
   82, 93, 88, 113, 109, 136, 129, 154, 149, 175, 168, 192, 202, 213, 204, 234,

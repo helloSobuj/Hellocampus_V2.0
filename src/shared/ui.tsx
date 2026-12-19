@@ -5,13 +5,11 @@ import { create } from "zustand";
 import i18n from "i18next";
 import { initReactI18next, useTranslation } from "react-i18next";
 
-i18n
-  .use(initReactI18next)
-  .init({
-    lng: localStorage.getItem("lang") || "en",
-    fallbackLng: "en",
-    resources: { en: { translation: {} }, bn: { translation: {} } },
-  });
+i18n.use(initReactI18next).init({
+  lng: localStorage.getItem("lang") || "en",
+  fallbackLng: "en",
+  resources: { en: { translation: {} }, bn: { translation: {} } },
+});
 export function useLocale() {
   const { i18n } = useTranslation();
   const bn = i18n.language === "bn";
@@ -107,11 +105,13 @@ export function Modal({
   close,
   children,
   drawer = false,
+  className,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
   drawer?: boolean;
+  className?: string;
 }) {
   const { t } = useLocale();
   return (
@@ -125,7 +125,9 @@ export function Modal({
         <Dialog.Overlay className="overlay" />
         <Dialog.Content
           aria-describedby={undefined}
-          className={drawer ? "drawer" : "modal"}
+          className={[drawer ? "drawer" : "modal", className]
+            .filter(Boolean)
+            .join(" ")}
         >
           <div className="flex items-center justify-between gap-2">
             <Dialog.Title>{title}</Dialog.Title>

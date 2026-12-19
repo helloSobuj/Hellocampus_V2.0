@@ -15,6 +15,7 @@ export function Shell({
   account,
   alerts,
   unread,
+  schoolSwitcher,
   children,
 }: {
   groups: { label: string; entries: Entry[] }[];
@@ -23,6 +24,7 @@ export function Shell({
   account: () => void;
   alerts: () => void;
   unread: boolean;
+  schoolSwitcher?: ReactNode;
   children: ReactNode;
 }) {
   const { bn, t, change } = useLocale();
@@ -159,6 +161,7 @@ export function Shell({
             <span>{t("Search schools, actions...", "স্কুল বা কাজ খুঁজুন")}</span>
             <kbd>Ctrl K</kbd>
           </button>
+          {schoolSwitcher}
           <ThemeToggle />
           <div className="lang-switch">
             {["en", "bn"].map((l) => (

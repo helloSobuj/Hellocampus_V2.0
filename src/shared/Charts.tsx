@@ -26,10 +26,11 @@ Chart.defaults.font.family =
   "'Plus Jakarta Sans Variable','Tiro Bangla',sans-serif";
 Chart.defaults.color = "#617168";
 Chart.defaults.plugins.tooltip.backgroundColor = "#1c2a22";
-Chart.defaults.animation = matchMedia("(prefers-reduced-motion: reduce)")
-  .matches
-  ? false
-  : { duration: 350 };
+if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  Chart.defaults.animation = false;
+} else if (Chart.defaults.animation) {
+  Chart.defaults.animation.duration = 350;
+}
 
 function fade(color: string) {
   return ({ chart }: ScriptableContext<"line">) => {

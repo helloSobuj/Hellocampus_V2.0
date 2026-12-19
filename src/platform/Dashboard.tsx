@@ -1,3 +1,7 @@
+import { AddSchool } from "./AddSchool";
+import { SchoolPicker } from "./SchoolPicker";
+import { SchoolProfile } from "./SchoolProfile";
+import { SchoolMap } from "./map/SchoolMap";
 import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Shell } from "../shared/Shell";
@@ -6,12 +10,14 @@ import { Distribution, Metric, Trend } from "../shared/Charts";
 import { Schools } from "./Schools";
 import {
   getSchools,
+  saveSchool,
   plans,
   tickets,
   revenue,
   activities,
   downloadCsv,
   type School,
+  type SchoolDraft,
 } from "./demo";
 
 export default function Dashboard() {
@@ -24,12 +30,15 @@ export default function Dashboard() {
     refetch,
   } = useQuery({ queryKey: ["demoSchools"], queryFn: getSchools });
   const [panel, setPanel] = useState("");
+  const [selectedId, setSelectedId] = useState<number>();
+  const selectedSchool = schools.find((school) => school.id === selectedId);
   const [filter, setFilter] = useState("");
+  const [district, setDistrict] = useState("");
   const [schoolSearch, setSchoolSearch] = useState("");
   const [query, setQuery] = useState("");
   const [months, setMonths] = useState(6);
   const [unread, setUnread] = useState(true);
-  const [log, setLog] = useState<string[]>([]);
+  const [log, setLog] = useState<{ name: string; created: boolean }[]>([]);
   const [toast, setToast] = useState("");
   useEffect(() => {
     if (toast) {
@@ -37,14 +46,37 @@ export default function Dashboard() {
       return () => clearTimeout(id);
     }
   }, [toast]);
-  const update = (school: School) => {
-    client.setQueryData(
-      ["demoSchools"],
-      schools.map((s) => (s.id === school.id ? school : s)),
+  function selectSchool(school: School) {
+    setSelectedId(school.id);
+    setPanel("");
+    window.scrollTo(0, 0);
+  }
+
+  function createSchool(draft: SchoolDraft) {
+    const school = saveSchool(draft);
+    client.setQueryData<School[]>(["demoSchools"], (current = []) => [
+      school,
+      ...current,
+    ]);
+    setLog((current) => [{ name: school.name, created: true }, ...current]);
+    setToast(t("School added", "স্কুল যোগ হয়েছে"));
+    selectSchool(school);
+  }
+
+  function update(school: School) {
+    try {
+      saveSchool(school);
+    } catch {
+      setToast(t("School could not be saved", "স্কুল সংরক্ষণ করা যায়নি"));
+      return false;
+    }
+    client.setQueryData<School[]>(["demoSchools"], (current = []) =>
+      current.map((item) => (item.id === school.id ? school : item)),
     );
-    setLog([school.name, ...log]);
-    setToast(t("School updated", "স্কুল আপডেট হয়েছে"));
-  };
+    setLog((current) => [{ name: school.name, created: false }, ...current]);
+    setToast(t("School updated", "স্কুল আপডেট হয়েছে"));
+    return true;
+  }
   const labels = revenue.map((_, i) =>
     new Date(2025, i, 1).toLocaleDateString(bn ? "bn-BD" : "en", {
       month: "short",
@@ -71,6 +103,7 @@ export default function Dashboard() {
     plans: t("Subscription plans", "সাবস্ক্রিপশন প্ল্যান"),
   };
   function jump(id: string, status = "") {
+    setSelectedId(undefined);
     setPanel("");
     if (id === "schools") {
       setFilter(status);
@@ -89,6 +122,7 @@ export default function Dashboard() {
     name: "squares-four",
     title: t("Dashboard", "ড্যাশবোর্ড"),
     open: () => {
+      setSelectedId(undefined);
       setPanel("");
       window.scrollTo(0, 0);
     },
@@ -96,7 +130,10 @@ export default function Dashboard() {
   const directory = {
     name: "buildings",
     title: t("Schools", "স্কুল"),
-    open: () => jump("schools"),
+    open: () => {
+      setDistrict("");
+      jump("schools");
+    },
   };
   const groups = [
     { label: t("Overview", "সারসংক্ষেপ"), entries: [home] },
@@ -108,6 +145,11 @@ export default function Dashboard() {
           title: directory.title,
           links: [
             { title: t("All schools", "সব স্কুল"), open: directory.open },
+            { title: t("Add school", "স্কুল যোগ করুন"), open: open("add-school") },
+            {
+              title: t("District map", "জেলার মানচিত্র"),
+              open: () => jump("school-map"),
+            },
             {
               title: t("Active schools", "সক্রিয় স্কুল"),
               open: () => jump("schools", "active"),
@@ -175,17 +217,13 @@ export default function Dashboard() {
     ...commands,
     ...schools.map((s) => ({
       title: s.name,
-      open: () => {
-        setQuery(s.name);
-        setPanel("result");
-      },
+      open: () => selectSchool(s),
     })),
   ]
     .filter((item) =>
       item.title.toLowerCase().includes(query.trim().toLowerCase()),
     )
     .slice(0, 10);
-  const match = schools.find((s) => s.name === query);
   const income = revenue.slice(-months);
   const range = labels.slice(-months);
   const period = (n: number) =>
@@ -202,11 +240,11 @@ export default function Dashboard() {
       "HelloCampus-" + months + "m",
     );
   const events = [
-    ...log.map((name) => [
-      "pencil-simple",
-      "blue",
-      "School updated",
-      "স্কুল আপডেট",
+    ...log.map(({ name, created }) => [
+      created ? "buildings" : "pencil-simple",
+      created ? "green" : "blue",
+      created ? "School added" : "School updated",
+      created ? "স্কুল যোগ হয়েছে" : "স্কুল আপডেট",
       name,
       t("Now", "এখন"),
     ]),
@@ -253,12 +291,6 @@ export default function Dashboard() {
       ["Transport", 35],
       ["Hostel", 18],
     ].map(([v, n]) => [v, num(Number(n)) + t(" schools", "টি স্কুল")]),
-    result: match
-      ? [
-          [match.city, "#" + match.id],
-          [match.plan, num(match.users) + t(" users", " জন ব্যবহারকারী")],
-        ]
-      : [],
   };
   return (
     <Shell
@@ -281,6 +313,20 @@ export default function Dashboard() {
       unread={unread}
       search={open("search")}
       account={open("account")}
+      schoolSwitcher={
+        <button
+          type="button"
+          className="icon-btn school-switcher"
+          aria-label={t("Switch school", "স্কুল বদলান")}
+          title={selectedSchool?.name ?? t("All schools", "সব স্কুল")}
+          aria-haspopup="dialog"
+          onClick={open("school-picker")}
+        >
+          <Icon name="buildings" />
+          <span>{selectedSchool?.name ?? t("All schools", "সব স্কুল")}</span>
+          <Icon name="caret-down" />
+        </button>
+      }
     >
       {isPending ? (
         <div role="status" className="card">
@@ -290,6 +336,8 @@ export default function Dashboard() {
         <button onClick={() => refetch()}>
           {t("Retry", "আবার চেষ্টা করুন")}
         </button>
+      ) : selectedSchool ? (
+        <SchoolProfile school={selectedSchool} showAll={directory.open} />
       ) : (
         <>
           <div className="intro">
@@ -305,6 +353,13 @@ export default function Dashboard() {
               }
               items={[3, 6, 12].map((n) => [period(n), () => setMonths(n)])}
             />
+            <button
+              className="btn-primary school-add-shortcut"
+              type="button"
+              onClick={open("add-school")}
+            >
+              <Icon name="plus" bold /> {t("Add school", "স্কুল যোগ করুন")}
+            </button>
             <button className="btn-primary" onClick={report}>
               <Icon name="download-simple" bold />
               {t("Export report", "রিপোর্ট ডাউনলোড")}
@@ -358,13 +413,21 @@ export default function Dashboard() {
               label={directory.title}
               select={(i) => jump("schools", plans[i])}
             />
+            <SchoolMap
+              schools={schools}
+              district={district}
+              onDistrictChange={setDistrict}
+            />
             <Schools
+              district={district}
+              clearDistrict={() => setDistrict("")}
               query={schoolSearch}
               setQuery={setSchoolSearch}
               schools={schools}
               filter={filter}
               setFilter={setFilter}
               update={update}
+              selectSchool={selectSchool}
             />
             <section className="card narrow">
               <Heading
@@ -386,11 +449,20 @@ export default function Dashboard() {
           </div>
         </>
       )}
-      {panel && (
-        <Modal
-          title={panel === "result" ? query : titles[panel]}
+      {panel === "school-picker" && (
+        <SchoolPicker
+          schools={schools}
+          selectedId={selectedId}
+          select={selectSchool}
+          showAll={directory.open}
           close={() => setPanel("")}
-        >
+        />
+      )}
+      {panel === "add-school" && (
+        <AddSchool create={createSchool} close={() => setPanel("")} />
+      )}
+      {panel && panel !== "school-picker" && panel !== "add-school" && (
+        <Modal title={titles[panel]} close={() => setPanel("")}>
           {panel === "search" && (
             <>
               <input
