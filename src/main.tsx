@@ -11,12 +11,13 @@ import "./style.css";
 import Dashboard from "./platform/Dashboard";
 
 if (Capacitor.isNativePlatform()) {
-  App.addListener("backButton", () => {
+  App.addListener("backButton", ({ canGoBack }) => {
     if (document.querySelector("[role=dialog],[role=menu]")) {
       document.dispatchEvent(
         new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
       );
-    } else if (scrollY > 0) window.scrollTo(0, 0);
+    } else if (canGoBack) window.history.back();
+    else if (scrollY > 0) window.scrollTo(0, 0);
     else App.minimizeApp();
   });
 }

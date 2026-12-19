@@ -7,10 +7,12 @@ export function SchoolMap({
   schools,
   district,
   onDistrictChange,
+  onShowSchools,
 }: {
   schools: School[];
   district: string;
   onDistrictChange: (district: string) => void;
+  onShowSchools: () => void;
 }) {
   const { t, num, bn } = useLocale();
   const counts = new Map<string, number>();
@@ -107,9 +109,9 @@ export function SchoolMap({
               >
                 {t("Show all districts", "সব জেলা দেখুন")}
               </button>
-              <a className="link" href="#schools">
+              <button className="link" type="button" onClick={onShowSchools}>
                 {t("View school list", "স্কুলের তালিকা দেখুন")}
-              </a>
+              </button>
             </div>
           ) : (
             <div

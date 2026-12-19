@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Icon, Modal, useLocale } from "../shared/ui";
+import { Icon, useLocale } from "../shared/ui";
 import { plans, type SchoolDraft } from "./demo";
 import { districts } from "./map/bangladesh";
 import { schoolTypes } from "./SchoolProfile";
@@ -139,12 +139,9 @@ export function AddSchool({
   }
 
   return (
-    <Modal
-      title={t("Add school", "স্কুল যোগ করুন")}
-      close={() => {
-        if (!isSubmitting) close();
-      }}
-      className="school-form-modal"
+    <section
+      className="card school-form-page"
+      aria-label={t("School information form", "স্কুলের তথ্যের ফর্ম")}
     >
       <form className="school-form" onSubmit={handleSubmit(submit)}>
         <small>
@@ -327,6 +324,6 @@ export function AddSchool({
           </button>
         </div>
       </form>
-    </Modal>
+    </section>
   );
 }

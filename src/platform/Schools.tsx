@@ -17,7 +17,11 @@ export function Schools({
   selectSchool,
   query,
   setQuery,
+  title,
+  lockedFilter = false,
 }: {
+  title?: string;
+  lockedFilter?: boolean;
   query: string;
   setQuery: (v: string) => void;
   schools: School[];
@@ -70,20 +74,25 @@ export function Schools({
   const current = action?.school;
   return (
     <section className="card wide" id="schools">
-      <Heading name="buildings" title={t("Recent schools", "সাম্প্রতিক স্কুল")}>
-        <select
-          aria-label={t("Filter schools", "স্কুল ফিল্টার")}
-          className="compact"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        >
-          <option value="">{t("All schools", "সব স্কুল")}</option>
-          <option value="active">{t("Active", "সক্রিয়")}</option>
-          <option value="suspended">{t("Suspended", "স্থগিত")}</option>
-          {plans.map((p) => (
-            <option key={p}>{p}</option>
-          ))}
-        </select>
+      <Heading
+        name="buildings"
+        title={title ?? t("Recent schools", "সাম্প্রতিক স্কুল")}
+      >
+        {!lockedFilter && (
+          <select
+            aria-label={t("Filter schools", "স্কুল ফিল্টার")}
+            className="compact"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
+            <option value="">{t("All schools", "সব স্কুল")}</option>
+            <option value="active">{t("Active", "সক্রিয়")}</option>
+            <option value="suspended">{t("Suspended", "স্থগিত")}</option>
+            {plans.map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+        )}
       </Heading>
       {district && (
         <a className="link" href="#school-map">
@@ -107,7 +116,7 @@ export function Schools({
         identify={(s) => s.name}
         clear={() => {
           clearDistrict();
-          setFilter("");
+          if (!lockedFilter) setFilter("");
           setQuery("");
         }}
         columns={[

@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Icon, Modal, useLocale, useShell } from "./ui";
 import { ThemeToggle } from "./theme";
-type Link = { title: string; open: () => void };
+type Link = { title: string; open: () => void; current?: boolean };
 export type Entry = {
   name: string;
   title: string;
   links?: Link[];
+  current?: boolean;
   open?: () => void;
 };
 export function Shell({
@@ -16,6 +17,7 @@ export function Shell({
   alerts,
   unread,
   schoolSwitcher,
+  pageTitle,
   children,
 }: {
   groups: { label: string; entries: Entry[] }[];
@@ -25,6 +27,7 @@ export function Shell({
   alerts: () => void;
   unread: boolean;
   schoolSwitcher?: ReactNode;
+  pageTitle?: string;
   children: ReactNode;
 }) {
   const { bn, t, change } = useLocale();
@@ -58,25 +61,35 @@ export function Shell({
       {groups.map((group) => (
         <div key={group.label}>
           <div className="nav-group-label">{group.label}</div>
-          {group.entries.map(({ name, title, open, links }) => {
-            const visible = expanded === name;
+          {group.entries.map(({ name, title, open, links, current }) => {
+            const visible =
+              expanded === name ||
+              (expanded === "" && links?.some((link) => link.current));
             return (
               <div key={name}>
                 <button
                   className={
-                    "nav-item " + (name === "squares-four" ? "active" : "")
+                    "nav-item " +
+                    (current || links?.some((link) => link.current)
+                      ? "active"
+                      : "")
                   }
+                  aria-current={current && !links ? "page" : undefined}
                   aria-label={title}
                   title={title}
                   aria-expanded={links ? visible : undefined}
                   onClick={() => {
-                    if (open) {
+                    if (links) {
+                      if (collapsed && !drawer) toggle();
+                      if (!current && !links.some((link) => link.current))
+                        open?.();
+                      setExpanded(
+                        visible && (!collapsed || drawer) ? "closed" : name,
+                      );
+                    } else {
                       setDrawer(false);
-                      open();
-                      return;
+                      open?.();
                     }
-                    if (collapsed && !drawer) toggle();
-                    setExpanded(visible && (!collapsed || drawer) ? "" : name);
                   }}
                 >
                   <Icon name={name} />
@@ -90,6 +103,7 @@ export function Shell({
                     {links.map((l) => (
                       <button
                         key={l.title}
+                        aria-current={l.current ? "page" : undefined}
                         onClick={() => {
                           setDrawer(false);
                           l.open();
@@ -148,7 +162,7 @@ export function Shell({
           >
             <Icon name="list" />
           </button>
-          <strong>{t("Dashboard", "ড্যাশবোর্ড")}</strong>
+          <strong>{pageTitle ?? t("Dashboard", "ড্যাশবোর্ড")}</strong>
           <span className="chip amber">
             {offline ? t("Offline", "অফলাইন") : t("Demo", "ডেমো")}
           </span>
@@ -187,7 +201,11 @@ export function Shell({
       </main>
       <nav className="bottom">
         {shortcuts.map((s) => (
-          <button key={s.name} onClick={s.open}>
+          <button
+            key={s.name}
+            onClick={s.open}
+            aria-current={s.current ? "page" : undefined}
+          >
             <Icon name={s.name} />
             {s.title}
           </button>
