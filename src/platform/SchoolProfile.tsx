@@ -102,6 +102,15 @@ export function SchoolProfile({
           {school.suspended ? t("Suspended", "স্থগিত") : t("Active", "সক্রিয়")}
         </span>
       </section>
+      {!school.suspended && (
+        <a
+          className="btn-primary school-preview-link"
+          href={`/school.html?school=${school.id}`}
+        >
+          <Icon name="arrow-square-out" />{" "}
+          {t("Preview School Admin", "স্কুল অ্যাডমিন প্রিভিউ")}
+        </a>
+      )}
       <div className="school-profile-grid">
         {groups.map((group) => (
           <section className="card" key={group.icon}>

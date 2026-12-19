@@ -137,17 +137,19 @@ export function AttendanceView({
               type="button"
               onClick={actions["attSaveBtn"]}
             >
-              <i className="ph-bold ph-floppy-disk"></i>
+              <i className="ph-bold ph-floppy-disk" aria-hidden />
               <span>{t("Save Attendance", "হাজিরা সংরক্ষণ করুন")}</span>
             </button>
             <span
               className="chip green"
+              role="status"
               id="attTakeSaved"
               hidden={!visible["attTakeSaved"]}
             >
               <i className="ph-bold ph-check-circle"></i>
               <span id="attTakeSavedText">{slots["attTakeSavedText"]}</span>
             </span>
+            {slots.attSaveError}
           </div>
         </section>
         <section className="card g3" style={{ animationDelay: ".02s" }}>

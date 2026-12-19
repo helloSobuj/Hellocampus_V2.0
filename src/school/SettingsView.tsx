@@ -1,5 +1,5 @@
 import type { LayoutProps } from "./layout";
-export function SettingsView({ t, number }: LayoutProps) {
+export function SettingsView({ t, number, school }: LayoutProps) {
   return (
     <>
       <div className="bento view" id="viewSettings">
@@ -37,16 +37,17 @@ export function SettingsView({ t, number }: LayoutProps) {
               <label className="field-label">
                 {t("School Name", "স্কুলের নাম")}
               </label>
-              <input
-                className="input"
-                defaultValue="Sunrise Model School, Dhaka"
-              />
+              <input className="input" value={school.name} readOnly />
             </div>
             <div className="field">
               <label className="field-label">
                 {t("EIIN Number", "ইআইআইএন নম্বর")}
               </label>
-              <input className="input" defaultValue="108245" />
+              <input
+                className="input"
+                value={school.contact?.code ?? ""}
+                readOnly
+              />
             </div>
             <div className="field">
               <label className="field-label">{t("Session", "সেশন")}</label>
@@ -58,17 +59,26 @@ export function SettingsView({ t, number }: LayoutProps) {
             </div>
             <div className="field">
               <label className="field-label">{t("Phone", "ফোন")}</label>
-              <input className="input" defaultValue="+880 1700-000000" />
+              <input
+                className="input"
+                value={school.contact?.phone ?? ""}
+                readOnly
+              />
             </div>
             <div className="field">
               <label className="field-label">{t("Email", "ইমেইল")}</label>
-              <input className="input" defaultValue="office@sunrise.edu.bd" />
+              <input
+                className="input"
+                value={school.contact?.email ?? ""}
+                readOnly
+              />
             </div>
             <div className="field">
               <label className="field-label">{t("Address", "ঠিকানা")}</label>
               <input
                 className="input"
-                defaultValue="Road 5, Dhanmondi, Dhaka 1205"
+                value={school.contact?.address ?? ""}
+                readOnly
               />
             </div>
           </div>

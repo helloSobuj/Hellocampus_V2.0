@@ -209,3 +209,8 @@
     flex-wrap: wrap;
   }
 }
+
+.school-preview-link {
+  margin-bottom: 14px;
+  text-decoration: none;
+}

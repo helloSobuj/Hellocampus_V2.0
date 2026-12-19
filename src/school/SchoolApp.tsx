@@ -1,3 +1,10 @@
+import {
+  loadAttendance,
+  saveAttendance,
+  statuses,
+  type Status,
+} from "./attendance-store";
+import { SchoolOverview, type SchoolIdentity } from "./SchoolOverview";
 import { ClassesView } from "./ClassesView";
 import { ExamsView } from "./ExamsView";
 import { RoutineView } from "./RoutineView";
@@ -42,8 +49,6 @@ const pages = {
   settings: SettingsView,
   support: SupportView,
 };
-const statuses = ["present", "absent", "late"] as const;
-type Status = (typeof statuses)[number];
 function fromHash() {
   return location.hash.slice(1);
 }
@@ -66,8 +71,20 @@ function matches(query: string, parts: (string | number | null)[]) {
     .every((term) => text.includes(term));
 }
 
-export function SchoolApp() {
+export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
   const { t, bn, change } = useLocale();
+  const school = identity ?? {
+    id: "sample",
+    name: t("Sunrise Model School", "সানরাইজ মডেল স্কুল"),
+    adminName: t("Kamal Hossain", "কামাল হোসেন"),
+    contact: {
+      code: "108245",
+      phone: "+880 1700-000000",
+      email: "office@sunrise.example",
+      address: "Road 5, Dhanmondi, Dhaka 1205",
+    },
+    preview: false,
+  };
   const [active, setActive] = useState(fromHash);
   const [period, setPeriod] = useState<"week" | "month">("week");
   const [collapsed, setCollapsed] = useState(false);
@@ -86,11 +103,18 @@ export function SchoolApp() {
     attTakeSection: "A",
     attTakeDate: "2026-12-08",
   });
-  const [attendance, setAttendance] = useState<Record<string, Status>>({});
+  const [attendance, setAttendance] = useState<Record<string, Status>>(() =>
+    loadAttendance(school.id),
+  );
+  const [saveFailed, setSaveFailed] = useState(false);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    const onRoute = () => setActive(fromHash());
+    const onRoute = () => {
+      setActive(fromHash());
+      setDrawer(false);
+      setNotifying(false);
+    };
     const closeOverlays = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setDrawer(false);
@@ -107,8 +131,8 @@ export function SchoolApp() {
   useEffect(() => {
     document.documentElement.lang = bn ? "bn" : "en";
     document.body.classList.toggle("lang-bn", bn);
-    document.title = bn ? "পাঠশালা · স্কুল অ্যাডমিন" : "Pathshala · School Admin";
-  }, [bn]);
+    document.title = school.name + (bn ? " · স্কুল অ্যাডমিন" : " · School Admin");
+  }, [bn, school.name]);
   useEffect(() => {
     document.body.classList.toggle("sb-collapsed", collapsed);
   }, [collapsed]);
@@ -139,12 +163,15 @@ export function SchoolApp() {
     setActive(key);
     setDrawer(false);
     setNotifying(false);
-    history.replaceState(null, "", "#" + key);
+    if (fromHash() !== key) history.pushState(null, "", "#" + key);
     window.scrollTo(0, 0);
   };
   const changeField = (name: string, value: string) => {
     setFields((current) => ({ ...current, [name]: value }));
-    if (name.startsWith("attTake")) setSaved(false);
+    if (name.startsWith("attTake")) {
+      setSaved(false);
+      setSaveFailed(false);
+    }
   };
   const studentList = students.filter(
     (s) =>
@@ -310,8 +337,16 @@ export function SchoolApp() {
       "1:" + Math.round(1284 / (68 + teachers.length - teachersData.length)),
     ),
     attTakeDateLabel: dateLabel,
+    attSaveError: saveFailed && (
+      <span className="chip rose" role="alert">
+        {t(
+          "Could not save attendance on this device.",
+          "এই ডিভাইসে হাজিরা সংরক্ষণ করা যায়নি।",
+        )}
+      </span>
+    ),
     attTakeSavedText:
-      t("Attendance saved", "হাজিরা সংরক্ষণ হয়েছে") +
+      t("Attendance saved on this device", "এই ডিভাইসে হাজিরা সংরক্ষণ হয়েছে") +
       " · " +
       dateLabel +
       " · " +
@@ -420,15 +455,31 @@ export function SchoolApp() {
       }));
       setSaved(false);
     },
-    attSaveBtn: () => setSaved(roster.length > 0 && !!fields.attTakeDate),
+    attSaveBtn: () => {
+      if (!roster.length || !fields.attTakeDate) return;
+      try {
+        saveAttendance(
+          school.id,
+          Object.fromEntries(
+            roster.map((student) => [key(student), statusOf(student)]),
+          ),
+        );
+        setSaved(true);
+        setSaveFailed(false);
+      } catch {
+        setSaved(false);
+        setSaveFailed(true);
+      }
+    },
     attQuickTakeBtn: () => scrollToSection("sec-take-attendance"),
   };
   const props: LayoutProps = {
+    school,
     t,
     number,
     actions,
     navigate,
-    active: active || "dashboard",
+    active: route,
     slots,
     fields,
     changeField,
@@ -448,6 +499,9 @@ export function SchoolApp() {
   };
   return (
     <SchoolLayout {...props}>
+      {route === "dashboard" && (
+        <SchoolOverview name={school.name} navigate={navigate} />
+      )}
       <Page {...props} />
       {person && (
         <Modal

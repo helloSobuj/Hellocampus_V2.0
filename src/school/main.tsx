@@ -4,6 +4,6 @@ import "@fontsource/tiro-bangla/bengali.css";
 import "@phosphor-icons/web/regular";
 import "@phosphor-icons/web/bold";
 import "./school.css";
-import { SchoolApp } from "./SchoolApp";
+import { SchoolEntry } from "./SchoolEntry";
 
-createRoot(document.getElementById("root")!).render(<SchoolApp />);
+createRoot(document.getElementById("root")!).render(<SchoolEntry />);

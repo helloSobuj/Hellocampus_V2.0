@@ -1,5 +1,8 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { brandForeground, type SchoolIdentity } from "./SchoolOverview";
+import { initials } from "./lists";
 export type LayoutProps = {
+  school: SchoolIdentity;
   t: (english: string, bangla: string) => string;
   number: (value: string | number) => string;
   actions: Record<string, () => void>;
@@ -18,6 +21,7 @@ export type LayoutProps = {
   children?: ReactNode;
 };
 export function SchoolLayout({
+  school,
   t,
   number,
   actions,
@@ -31,19 +35,29 @@ export function SchoolLayout({
   unread,
   children,
 }: LayoutProps) {
+  const brand = school.brandColor
+    ? ({
+        "--school-brand": school.brandColor,
+        "--school-brand-ink": brandForeground(school.brandColor),
+      } as CSSProperties)
+    : undefined;
   return (
     <>
-      <div className="app">
+      <div className="app school-workspace" style={brand}>
         <aside className="sidebar" id="sidebar" aria-label="Sidebar navigation">
           <div className="side-head">
             <div className="logo-mark">
-              <i className="ph-bold ph-graduation-cap"></i>
+              {school.logo ? (
+                <img src={school.logo} alt="" />
+              ) : (
+                <i className="ph-bold ph-graduation-cap" aria-hidden />
+              )}
             </div>
             <div>
-              <div className="logo-name">{t("Pathshala", "পাঠশালা")}</div>
-              <div className="logo-sub">
-                {t("School Management", "স্কুল ম্যানেজমেন্ট")}
+              <div className="logo-name" title={school.name}>
+                {school.name}
               </div>
+              <div className="logo-sub">{t("School Admin", "স্কুল অ্যাডমিন")}</div>
             </div>
           </div>
 
@@ -51,6 +65,7 @@ export function SchoolLayout({
             <div className="nav-group-label">{t("Main", "মূল")}</div>
             <button
               data-nav="dashboard"
+              aria-current={active === "dashboard" ? "page" : undefined}
               className={"nav-item" + (active === "dashboard" ? " active" : "")}
               onClick={() => navigate("dashboard")}
             >
@@ -59,6 +74,7 @@ export function SchoolLayout({
             </button>
             <button
               data-nav="students"
+              aria-current={active === "students" ? "page" : undefined}
               className={"nav-item" + (active === "students" ? " active" : "")}
               onClick={() => navigate("students")}
             >
@@ -70,6 +86,7 @@ export function SchoolLayout({
             </button>
             <button
               data-nav="teachers"
+              aria-current={active === "teachers" ? "page" : undefined}
               className={"nav-item" + (active === "teachers" ? " active" : "")}
               onClick={() => navigate("teachers")}
             >
@@ -78,6 +95,7 @@ export function SchoolLayout({
             </button>
             <button
               data-nav="attendance"
+              aria-current={active === "attendance" ? "page" : undefined}
               className={
                 "nav-item" + (active === "attendance" ? " active" : "")
               }
@@ -91,6 +109,7 @@ export function SchoolLayout({
             <div className="nav-group-label">{t("Academic", "একাডেমিক")}</div>
             <button
               data-nav="classes"
+              aria-current={active === "classes" ? "page" : undefined}
               className={"nav-item" + (active === "classes" ? " active" : "")}
               onClick={() => navigate("classes")}
             >
@@ -101,6 +120,7 @@ export function SchoolLayout({
             </button>
             <button
               data-nav="exams"
+              aria-current={active === "exams" ? "page" : undefined}
               className={"nav-item" + (active === "exams" ? " active" : "")}
               onClick={() => navigate("exams")}
             >
@@ -111,6 +131,7 @@ export function SchoolLayout({
             </button>
             <button
               data-nav="routine"
+              aria-current={active === "routine" ? "page" : undefined}
               className={"nav-item" + (active === "routine" ? " active" : "")}
               onClick={() => navigate("routine")}
             >
@@ -119,6 +140,7 @@ export function SchoolLayout({
             </button>
             <button
               data-nav="library"
+              aria-current={active === "library" ? "page" : undefined}
               className={"nav-item" + (active === "library" ? " active" : "")}
               onClick={() => navigate("library")}
             >
@@ -129,6 +151,7 @@ export function SchoolLayout({
             <div className="nav-group-label">{t("Finance", "অর্থ")}</div>
             <button
               data-nav="fees"
+              aria-current={active === "fees" ? "page" : undefined}
               className={"nav-item" + (active === "fees" ? " active" : "")}
               onClick={() => navigate("fees")}
             >
@@ -137,6 +160,7 @@ export function SchoolLayout({
             </button>
             <button
               data-nav="payroll"
+              aria-current={active === "payroll" ? "page" : undefined}
               className={"nav-item" + (active === "payroll" ? " active" : "")}
               onClick={() => navigate("payroll")}
             >
@@ -145,6 +169,7 @@ export function SchoolLayout({
             </button>
             <button
               data-nav="reports"
+              aria-current={active === "reports" ? "page" : undefined}
               className={"nav-item" + (active === "reports" ? " active" : "")}
               onClick={() => navigate("reports")}
             >
@@ -155,6 +180,7 @@ export function SchoolLayout({
             <div className="nav-group-label">{t("System", "সিস্টেম")}</div>
             <button
               data-nav="settings"
+              aria-current={active === "settings" ? "page" : undefined}
               className={"nav-item" + (active === "settings" ? " active" : "")}
               onClick={() => navigate("settings")}
             >
@@ -163,6 +189,7 @@ export function SchoolLayout({
             </button>
             <button
               data-nav="support"
+              aria-current={active === "support" ? "page" : undefined}
               className={"nav-item" + (active === "support" ? " active" : "")}
               onClick={() => navigate("support")}
             >
@@ -194,14 +221,13 @@ export function SchoolLayout({
           </nav>
 
           <div className="side-user">
-            <div className="avatar">KH</div>
-            <div className="who">
-              <div className="n">{t("Kamal Hossain", "কামাল হোসেন")}</div>
-              <div className="r">{t("Principal", "অধ্যক্ষ")}</div>
+            <div className="avatar" aria-hidden>
+              {initials(school.adminName)}
             </div>
-            <button aria-label="Logout">
-              <i className="ph ph-sign-out"></i>
-            </button>
+            <div className="who">
+              <div className="n">{school.adminName}</div>
+              <div className="r">{t("School Admin", "স্কুল অ্যাডমিন")}</div>
+            </div>
           </div>
         </aside>
         <div
@@ -231,10 +257,8 @@ export function SchoolLayout({
 
             <div className="crumb">
               <span className="c1">
-                <span>
-                  {t("Sunrise Model School, Dhaka", "সানরাইজ মডেল স্কুল, ঢাকা")}
-                </span>{" "}
-                · <span>{t("Admin Panel", "অ্যাডমিন প্যানেল")}</span>
+                <span>{school.name}</span> ·{" "}
+                <span>{t("School Admin", "স্কুল অ্যাডমিন")}</span>
               </span>
               <span className="c2" id="pageTitle">
                 {slots["pageTitle"]}
@@ -294,10 +318,12 @@ export function SchoolLayout({
 
             <div className="top-user">
               <div className="who">
-                <div className="n">{t("Kamal Hossain", "কামাল হোসেন")}</div>
-                <div className="r">{t("Principal", "অধ্যক্ষ")}</div>
+                <div className="n">{school.adminName}</div>
+                <div className="r">{t("School Admin", "স্কুল অ্যাডমিন")}</div>
               </div>
-              <div className="avatar">KH</div>
+              <div className="avatar" aria-hidden>
+                {initials(school.adminName)}
+              </div>
             </div>
 
             <div
@@ -371,6 +397,14 @@ export function SchoolLayout({
           </header>
 
           <main className="content">
+            {school.preview && (
+              <div className="school-preview-bar">
+                <span>{t("School Admin demo", "স্কুল অ্যাডমিন ডেমো")}</span>
+                <a href={`/superadmin#school/${school.id}`}>
+                  {t("Back to Super Admin", "সুপার অ্যাডমিনে ফিরুন")}
+                </a>
+              </div>
+            )}
             {children}
 
             <div className="footer-note">
@@ -389,6 +423,7 @@ export function SchoolLayout({
         <div className="row">
           <button
             data-view="dashboard"
+            aria-current={active === "dashboard" ? "page" : undefined}
             className={"bnav-item" + (active === "dashboard" ? " active" : "")}
             onClick={() => navigate("dashboard")}
           >
@@ -397,6 +432,7 @@ export function SchoolLayout({
           </button>
           <button
             data-view="students"
+            aria-current={active === "students" ? "page" : undefined}
             className={"bnav-item" + (active === "students" ? " active" : "")}
             onClick={() => navigate("students")}
           >
@@ -405,6 +441,7 @@ export function SchoolLayout({
           </button>
           <button
             data-view="attendance"
+            aria-current={active === "attendance" ? "page" : undefined}
             className={"bnav-item" + (active === "attendance" ? " active" : "")}
             onClick={() => navigate("attendance")}
           >
@@ -412,8 +449,8 @@ export function SchoolLayout({
             <span>{t("Attendance", "উপস্থিতি")}</span>
           </button>
           <button
-            data-view="dashboard"
-            data-scroll="#sec-fees"
+            data-view="fees"
+            aria-current={active === "fees" ? "page" : undefined}
             className={"bnav-item" + (active === "fees" ? " active" : "")}
             onClick={() => navigate("fees")}
           >
