@@ -1,0 +1,76 @@
+html[data-theme="dark"]:root {
+  color-scheme: dark;
+  --bg: #121b17;
+  --surface: #1b2821;
+  --surface-soft: #223229;
+  --border: #34473c;
+  --border-strong: #496252;
+  --ink: #eef5ec;
+  --ink-2: #cedbd0;
+  --ink-3: #a9beb0;
+  --green: #81d4a6;
+  --green-deep: #9be2b7;
+  --green-soft: #244233;
+  --blue: #91bdf4;
+  --blue-ink: #b3d4ff;
+  --blue-soft: #233952;
+  --amber: #edb563;
+  --amber-ink: #f5d09a;
+  --amber-soft: #493722;
+  --rose: #ffaaa5;
+  --rose-ink: #ffbab6;
+  --rose-soft: #4d302f;
+  --violet: #bdacf2;
+  --violet-ink: #d6caff;
+  --violet-soft: #3d3255;
+  --shadow: 0 1px 2px #0003, 0 8px 24px #0002;
+}
+[data-theme="dark"]
+  :is(
+    .topbar,
+    .popover,
+    .drawer,
+    .modal,
+    .bottom,
+    .bottom-nav,
+    .search kbd,
+    .intro .trigger,
+    .compact
+  ) {
+  background: var(--surface);
+}
+[data-theme="dark"]
+  :is(
+    .btn-primary,
+    .avatar,
+    .nav-badge,
+    .lang-switch button.on,
+    .filter-chip.on,
+    .logo-mark,
+    .toast
+  ) {
+  color: #10251a;
+}
+[data-theme="dark"] :is(.topbar, .bottom-nav) {
+  border-color: var(--border);
+}
+[hidden] {
+  display: none !important;
+}
+@media (max-width: 450px) {
+  .theme-toggle {
+    width: 32px;
+    height: 36px;
+  }
+  .topbar .top-user {
+    display: none;
+  }
+}
+[data-theme="dark"] .avatar[style] {
+  color: #fff;
+}
+@media (max-width: 410px) {
+  .topbar:has(.search) strong {
+    display: none;
+  }
+}

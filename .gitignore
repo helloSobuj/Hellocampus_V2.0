@@ -8,3 +8,6 @@ _check*.png
 # OS files
 Thumbs.db
 .DS_Store
+
+node_modules/
+dist/
