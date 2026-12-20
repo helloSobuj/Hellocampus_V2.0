@@ -1,6 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
 import { brandForeground, type SchoolIdentity } from "./SchoolOverview";
-import { initials } from "./lists";
 export type LayoutProps = {
   school: SchoolIdentity;
   t: (english: string, bangla: string) => string;
@@ -221,9 +220,7 @@ export function SchoolLayout({
           </nav>
 
           <div className="side-user">
-            <div className="avatar" aria-hidden>
-              {initials(school.adminName)}
-            </div>
+            {slots.adminAvatar}
             <div className="who">
               <div className="n">{school.adminName}</div>
               <div className="r">{t("School Admin", "স্কুল অ্যাডমিন")}</div>
@@ -321,9 +318,7 @@ export function SchoolLayout({
                 <div className="n">{school.adminName}</div>
                 <div className="r">{t("School Admin", "স্কুল অ্যাডমিন")}</div>
               </div>
-              <div className="avatar" aria-hidden>
-                {initials(school.adminName)}
-              </div>
+              {slots.adminAvatar}
             </div>
 
             <div

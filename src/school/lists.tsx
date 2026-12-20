@@ -1,4 +1,7 @@
-import { Menu } from "../shared/ui";
+import { Icon, Menu } from "../shared/ui";
+import { SchoolAvatar } from "./SchoolDetails";
+import { studentId, teacherId, type SchoolTab } from "./detail-records";
+import type { SchoolPhotos } from "./detail-photos";
 import {
   attendanceSectionData,
   bdayData,
@@ -9,6 +12,7 @@ import {
   eventsData,
   leaveData,
   perfData,
+  paymentsData,
   routineData,
   studentsSectionData,
   type SchoolStudent,
@@ -48,6 +52,8 @@ export function schoolLists({
   selectClass,
   selectDepartment,
   showPerson,
+  openRecord,
+  photos,
 }: {
   bn: boolean;
   students: SchoolStudent[];
@@ -58,6 +64,8 @@ export function schoolLists({
   selectClass: (cls: string) => void;
   selectDepartment: (department: string) => void;
   showPerson: (person: SchoolStudent | SchoolTeacher) => void;
+  openRecord: (tab: SchoolTab, id: string) => void;
+  photos: SchoolPhotos;
 }) {
   const number = (value: string | number) => (bn ? toBn(value) : value);
   const top = [...allStudents].sort((a, b) => b.att - a.att).slice(0, 4);
@@ -114,6 +122,14 @@ export function schoolLists({
             style={{ fontSize: 19, color: "var(--amber)" }}
           />
         )}
+        <button
+          className="school-row-action"
+          type="button"
+          aria-label={(bn ? "বিস্তারিত " : "Details for ") + (bn ? r.bn : r.en)}
+          onClick={() => openRecord("routine", r.t1.replace(":", ""))}
+        >
+          <Icon name="caret-right" />
+        </button>
       </div>
     )),
     eventList: eventsData.map((e) => (
@@ -140,6 +156,14 @@ export function schoolLists({
         >
           <i className={`ph-bold ${e.ic}`}></i>
         </div>
+        <button
+          className="school-row-action"
+          type="button"
+          aria-label={(bn ? "বিস্তারিত " : "Details for ") + (bn ? e.bn : e.en)}
+          onClick={() => openRecord("dashboard", "event-" + e.d)}
+        >
+          <Icon name="caret-right" />
+        </button>
       </div>
     )),
     perfList: perfData.map((p) => (
@@ -167,6 +191,16 @@ export function schoolLists({
         </div>
         <span className={`pay-method ${p.mClass}`}>{p.method}</span>
         <div className="pay-amt">{bn ? toBn(p.amt) : p.amt}</div>
+        <button
+          className="school-row-action"
+          type="button"
+          aria-label={(bn ? "রসিদ " : "Receipt for ") + (bn ? p.bn : p.name)}
+          onClick={() =>
+            openRecord("fees", "payment-" + (paymentsData.indexOf(p) + 1))
+          }
+        >
+          <Icon name="caret-right" />
+        </button>
       </div>
     )),
     classCards: studentsSectionData.map((c) => (
@@ -219,9 +253,10 @@ export function schoolLists({
     )),
     stuList: students.map((s) => (
       <div className="stu-item" key={s.name + s.roll}>
-        <div className="avatar" style={{ background: `${s.bg}` }}>
-          {initials(s.name)}
-        </div>
+        <SchoolAvatar
+          name={bn ? s.bn : s.name}
+          photo={photos["student-" + studentId(s)]}
+        />
         <div className="who">
           <div className="n">
             {bn ? s.bn : s.name}
@@ -326,9 +361,10 @@ export function schoolLists({
     )),
     teaList: teachers.map((t) => (
       <div className="stu-item" key={t.name + t.periods}>
-        <div className="avatar" style={{ background: `${t.bg}` }}>
-          {initials(t.name)}
-        </div>
+        <SchoolAvatar
+          name={bn ? t.bn : t.name}
+          photo={photos["teacher-" + teacherId(t)]}
+        />
         <div className="who">
           <div className="n">
             {bn ? t.bn : t.name}
@@ -405,7 +441,15 @@ export function schoolLists({
     )),
     attSectionBody: attendanceSectionData.map((s) => (
       <tr key={s.cls + s.sec}>
-        <td>{attSecLabel(s, bn)}</td>
+        <td>
+          <button
+            className="school-detail-back"
+            type="button"
+            onClick={() => openRecord("attendance", s.cls + "-" + s.sec)}
+          >
+            {attSecLabel(s, bn)} <Icon name="caret-right" />
+          </button>
+        </td>
         <td>{number(s.present)}</td>
         <td>{number(s.absent)}</td>
         <td>{number(s.late)}</td>

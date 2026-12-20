@@ -48,12 +48,21 @@ export function SchoolOverview({
     >
       <div className="school-overview-header">
         <div>
-          <p>{school.name}</p>
+          <p>
+            {school.name} · {t("Demo data", "নমুনা ডেটা")}
+          </p>
           <h1 id="school-overview-title">
             {t("School overview", "স্কুলের সারসংক্ষেপ")}
           </h1>
         </div>
-        <span className="chip amber">{t("Demo data", "নমুনা ডেটা")}</span>
+        <button
+          type="button"
+          className="school-quick-action"
+          onClick={() => navigate("dashboard/details")}
+        >
+          <Icon name="list-magnifying-glass" />
+          {t("View details", "বিস্তারিত দেখুন")}
+        </button>
       </div>
       <nav
         className="school-overview-actions"

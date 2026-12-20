@@ -1,4 +1,18 @@
 import {
+  SchoolAvatar,
+  SchoolDetailDirectory,
+  SchoolRecordDetail,
+} from "./SchoolDetails";
+import {
+  readSchoolDetails,
+  schoolTabs,
+  studentId,
+  teacherId,
+  type DetailRecord,
+  type SchoolTab,
+} from "./detail-records";
+import { readSchoolPhotos, saveSchoolPhoto } from "./detail-photos";
+import {
   attendanceKey,
   loadAttendance,
   saveAttendance,
@@ -16,7 +30,7 @@ import { ReportsView } from "./ReportsView";
 import { SettingsView } from "./SettingsView";
 import { SupportView } from "./SupportView";
 import { useEffect, useState, type ReactNode } from "react";
-import { Modal, useLocale } from "../shared/ui";
+import { Icon, useLocale } from "../shared/ui";
 import { ThemeToggle } from "../shared/theme";
 import { SchoolLayout, type LayoutProps } from "./layout";
 import { DashboardView } from "./DashboardView";
@@ -24,7 +38,7 @@ import { StudentsView } from "./StudentsView";
 import { TeachersView } from "./TeachersView";
 import { AttendanceView } from "./AttendanceView";
 import { SchoolChart } from "./charts";
-import { initials, schoolLists, stuClsLabel, toBn } from "./lists";
+import { schoolLists, toBn } from "./lists";
 import {
   studentsData,
   teachersData,
@@ -32,7 +46,6 @@ import {
   studentsSectionData,
   routineData,
   type SchoolStudent,
-  type SchoolTeacher,
 } from "./data";
 
 const pages = {
@@ -94,7 +107,7 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
   const [notifying, setNotifying] = useState(false);
   const [students, setStudents] = useState(studentsData);
   const [teachers, setTeachers] = useState(teachersData);
-  const [person, setPerson] = useState<SchoolStudent | SchoolTeacher>();
+  const [photos, setPhotos] = useState(() => readSchoolPhotos(school.id));
   const [filters, setFilters] = useState({ student: "all", teacher: "all" });
   const [fields, setFields] = useState<Record<string, string>>({
     topSearch: "",
@@ -113,6 +126,7 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
   useEffect(() => {
     const onRoute = () => {
       setActive(fromHash());
+      window.scrollTo(0, 0);
       setDrawer(false);
       setNotifying(false);
     };
@@ -153,9 +167,9 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
     return () => window.removeEventListener("pointerdown", close);
   }, [notifying]);
 
-  const route = Object.hasOwn(pages, active)
-    ? (active as keyof typeof pages)
-    : "dashboard";
+  const [tab, section, detailId] = active.split("/");
+  const route = Object.hasOwn(pages, tab) ? (tab as SchoolTab) : "dashboard";
+  const detailsOpen = section === "details";
   const Page = pages[route];
   const number = (value: string | number) => (bn ? toBn(value) : String(value));
   const setFilter: LayoutProps["setFilter"] = (group, value) =>
@@ -248,10 +262,45 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
       setFilter("teacher", dept);
       scrollToSection("sec-tea-directory");
     },
-    showPerson: setPerson,
+    showPerson: (person) =>
+      navigate(
+        "cls" in person
+          ? "students/details/" + studentId(person)
+          : "teachers/details/" + teacherId(person),
+      ),
+    openRecord: (tab, id) => navigate(tab + "/details/" + id),
+    photos,
   });
   const empty = (
     <p className="demo-empty">{t("No sample records", "নমুনা রেকর্ড নেই")}</p>
+  );
+  const records = readSchoolDetails({
+    students,
+    teachers,
+    attendance: detailsOpen ? loadAttendance(school.id) : attendance,
+    school,
+    date: fields.attTakeDate,
+    t,
+    number,
+  });
+  const recordLink = (tab: SchoolTab, record: DetailRecord) => (
+    <button
+      type="button"
+      className="school-detail-back"
+      onClick={() => navigate(tab + "/details/" + record.id)}
+    >
+      {record.title} <Icon name="caret-right" />
+    </button>
+  );
+  const detailLinks = (tab: SchoolTab) => (
+    <ul className="school-detail-inline">
+      {records[tab].map((record) => (
+        <li key={record.id}>
+          {recordLink(tab, record)}
+          <small>{record.summary}</small>
+        </li>
+      ))}
+    </ul>
   );
   const blankRow = (columns: number) => (
     <tr>
@@ -283,33 +332,47 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
     feesMethodList: empty,
     examChart: empty,
     examTopList: empty,
-    examScheduleBody: blankRow(5),
+    examScheduleBody: records.exams.map((record) => (
+      <tr key={record.id}>
+        <td>{recordLink("exams", record)}</td>
+        <td>{record.summary}</td>
+        <td>{record.fields[1][1]}</td>
+        <td>—</td>
+        <td>{record.fields[2][1]}</td>
+      </tr>
+    )),
     examGradeList: empty,
-    bookCards: empty,
+    bookCards: detailLinks("library"),
     bookIssueList: empty,
-    popularBooksBody: blankRow(5),
-    payrollBody: blankRow(6),
+    popularBooksBody: records.library.map((record) => (
+      <tr key={record.id}>
+        <td>{recordLink("library", record)}</td>
+        <td>—</td>
+        <td>{record.summary}</td>
+        <td>{record.fields[1][1]}</td>
+        <td>—</td>
+      </tr>
+    )),
+    payrollBody: records.payroll.map((record) => (
+      <tr key={record.id}>
+        <td>{recordLink("payroll", record)}</td>
+        <td>{record.fields[0][1]}</td>
+        <td>{record.fields[1][1]}</td>
+        <td>{record.fields[2][1]}</td>
+        <td>{record.fields[3][1]}</td>
+        <td>{record.fields[4][1]}</td>
+      </tr>
+    )),
     payrollDeptList: empty,
-    reportCards: empty,
+    reportCards: detailLinks("reports"),
     reportHistoryBody: blankRow(5),
-    supportTicketList: empty,
-    faqList: empty,
+    supportTicketList: recordLink("support", records.support[0]),
+    faqList: recordLink("support", records.support[1]),
     theme: <ThemeToggle />,
-    pageTitle: {
-      dashboard: t("Dashboard", "ড্যাশবোর্ড"),
-      students: t("Students", "শিক্ষার্থী"),
-      teachers: t("Teachers", "শিক্ষক"),
-      attendance: t("Attendance", "উপস্থিতি"),
-      classes: t("Classes & Sections", "শ্রেণি ও শাখা"),
-      exams: t("Exams & Results", "পরীক্ষা ও ফলাফল"),
-      routine: t("Class Routine", "ক্লাস রুটিন"),
-      library: t("Library", "লাইব্রেরি"),
-      fees: t("Fees & Payments", "ফি ও পেমেন্ট"),
-      payroll: t("Teacher Payroll", "শিক্ষক বেতন"),
-      reports: t("Reports", "রিপোর্ট"),
-      settings: t("Settings", "সেটিংস"),
-      support: t("Support", "সাপোর্ট"),
-    }[route],
+    adminAvatar: <SchoolAvatar name={school.adminName} photo={photos.admin} />,
+    pageTitle:
+      t(schoolTabs[route][0], schoolTabs[route][1]) +
+      (detailsOpen ? " · " + t("Details", "বিস্তারিত") : ""),
     attChart: <SchoolChart kind="attendance" monthly={period === "month"} />,
     feeChart: <SchoolChart kind="fee" />,
     sparkChart: <SchoolChart kind="spark" />,
@@ -359,9 +422,10 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
     )),
     attTakeList: roster.map((s) => (
       <div key={key(s)} className="stu-item att-take-item">
-        <div className="avatar" style={{ background: s.bg }}>
-          {initials(s.name)}
-        </div>
+        <SchoolAvatar
+          name={t(s.name, s.bn)}
+          photo={photos["student-" + studentId(s)]}
+        />
         <div className="who">
           <div className="n">{t(s.name, s.bn)}</div>
           <div className="s">
@@ -500,30 +564,46 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
   };
   return (
     <SchoolLayout {...props}>
-      {route === "dashboard" && (
-        <SchoolOverview school={school} navigate={navigate} />
-      )}
-      <Page {...props} />
-      {person && (
-        <Modal
-          title={t(person.name, person.bn)}
-          close={() => setPerson(undefined)}
-        >
-          <p>
-            {"cls" in person
-              ? stuClsLabel(person, bn) +
-                " · " +
-                t("Roll", "রোল") +
-                " " +
-                number(person.roll)
-              : t(person.subject, person.subjectBn) +
-                " · " +
-                t(person.classes, person.classesBn)}
-          </p>
-          <p>
-            {t("Attendance", "উপস্থিতি")} {number(person.att)}%
-          </p>
-        </Modal>
+      {detailsOpen ? (
+        detailId ? (
+          <SchoolRecordDetail
+            key={active}
+            tab={route}
+            record={records[route].find((record) => record.id === detailId)}
+            navigate={navigate}
+            photos={photos}
+            changePhoto={(photoKey, photo) =>
+              setPhotos(saveSchoolPhoto(school.id, photoKey, photo))
+            }
+          />
+        ) : (
+          <SchoolDetailDirectory
+            key={route}
+            tab={route}
+            records={records[route]}
+            navigate={navigate}
+            photos={photos}
+          />
+        )
+      ) : (
+        <>
+          {route === "dashboard" ? (
+            <SchoolOverview school={school} navigate={navigate} />
+          ) : (
+            <header className="school-tab-header">
+              <h1>{t(schoolTabs[route][0], schoolTabs[route][1])}</h1>
+              <button
+                type="button"
+                className="school-quick-action"
+                onClick={() => navigate(route + "/details")}
+              >
+                <Icon name="list-magnifying-glass" />
+                {t("View details", "বিস্তারিত দেখুন")}
+              </button>
+            </header>
+          )}
+          <Page {...props} />
+        </>
       )}
     </SchoolLayout>
   );

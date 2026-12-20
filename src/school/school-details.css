@@ -1,0 +1,152 @@
+.school-tab-header,
+.school-detail-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.school-tab-header {
+  margin-bottom: 14px;
+}
+.school-tab-header h1,
+.school-detail-page h1 {
+  font-size: clamp(19px, 3vw, 27px);
+  overflow-wrap: anywhere;
+}
+.school-detail-page {
+  max-width: 940px;
+}
+.school-detail-heading {
+  justify-content: flex-start;
+  margin-block: 14px;
+}
+.school-detail-heading p,
+.school-detail-records small {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.school-detail-heading > div {
+  min-width: 0;
+}
+.school-detail-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--green-deep);
+  font-weight: 700;
+  font-size: 13px;
+  padding-block: 6px;
+}
+.school-detail-search,
+.school-detail-photo-controls label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.school-detail-records {
+  list-style: none;
+  margin-top: 10px;
+}
+.school-detail-records li {
+  border-bottom: 1px solid var(--border);
+}
+.school-detail-records button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: start;
+  width: 100%;
+  min-height: 53px;
+  padding: 8px 6px;
+  border-radius: 8px;
+}
+.school-detail-records button:hover {
+  background: var(--surface-soft);
+}
+.school-detail-records button > i:last-child {
+  margin-inline-start: auto;
+  color: var(--green);
+}
+.school-detail-records small {
+  display: block;
+}
+.school-detail-avatar {
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+}
+.school-detail-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.school-detail-avatar-large {
+  width: 64px;
+  height: 64px;
+  font-size: 20px;
+}
+.school-detail-fields {
+  margin-block: 14px;
+}
+.school-detail-fields > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.school-detail-fields dt {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.school-detail-fields dd {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.school-detail-photo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-top: 16px;
+}
+.school-detail-photo-controls input {
+  max-width: min(100%, 290px);
+  font: inherit;
+}
+.school-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.school-detail-inline {
+  list-style: none;
+}
+.school-detail-inline li {
+  padding-block: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.school-detail-inline small {
+  display: block;
+  color: var(--ink-2);
+}
+.school-row-action {
+  border-radius: 8px;
+  min-height: 36px;
+  min-width: 26px;
+  flex-shrink: 0;
+  color: var(--green-deep);
+}
+.school-row-action:hover {
+  background: var(--surface-soft);
+}
+@media (max-width: 640px) {
+  .school-tab-header .school-quick-action,
+  .school-overview-header .school-quick-action {
+    flex-shrink: 0;
+    min-height: 44px;
+  }
+}
