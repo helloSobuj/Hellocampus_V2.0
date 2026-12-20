@@ -1,0 +1,123 @@
+.guardian-portal .side-head > div:last-child {
+  min-width: 0;
+}
+.guardian-portal .logo-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.guardian-portal .shell-workspace-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+  padding: 3px;
+  background: white;
+}
+.guardian-back {
+  text-decoration: none;
+}
+.guardian-child,
+.guardian-metric {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.guardian-child {
+  margin-bottom: 14px;
+  border-inline-start: 4px solid var(--green);
+}
+.guardian-child label {
+  min-width: min(100%, 180px);
+  font-size: 13px;
+  font-weight: 700;
+  display: grid;
+  gap: 4px;
+}
+.guardian-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.guardian-metric {
+  text-align: start;
+  justify-content: flex-start;
+}
+.guardian-metric:hover {
+  border-color: var(--green);
+}
+.guardian-metric strong {
+  display: block;
+  font-size: 20px;
+}
+.guardian-records {
+  list-style: none;
+}
+.guardian-records li {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  padding: 12px 0;
+}
+.guardian-records li:last-child {
+  border: 0;
+}
+.guardian-records li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.guardian-records small {
+  white-space: pre-wrap;
+}
+.guardian-records time {
+  color: var(--ink-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.guardian-empty {
+  margin-block: 10px;
+  color: var(--ink-2);
+}
+@media (max-width: 640px) {
+  .guardian-child {
+    flex-wrap: wrap;
+  }
+  .guardian-child label {
+    width: 100%;
+  }
+  .guardian-metrics {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .guardian-metric {
+    padding: 12px;
+  }
+  .guardian-records li {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+}
+
+.learner-homework-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+}
+.learner-check {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.learner-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green-deep);
+}

@@ -18,6 +18,7 @@ export function Shell({
   unread,
   schoolSwitcher,
   pageTitle,
+  identity,
   children,
 }: {
   groups: { label: string; entries: Entry[] }[];
@@ -28,9 +29,13 @@ export function Shell({
   unread: boolean;
   schoolSwitcher?: ReactNode;
   pageTitle?: string;
+  identity?: { workspace: string; role: string; name: string; logo?: string };
   children: ReactNode;
 }) {
   const { bn, t, change } = useLocale();
+  const workspace = identity?.workspace ?? "HelloCampus";
+  const role = identity?.role ?? t("Super Admin", "সুপার অ্যাডমিন");
+  const name = identity?.name ?? "Sobuj Hossen";
   const { collapsed, toggle } = useShell();
   const [drawer, setDrawer] = useState(false);
   const [expanded, setExpanded] = useState("");
@@ -126,11 +131,21 @@ export function Shell({
       <aside className="sidebar">
         <div className="side-head">
           <div className="logo-mark">
-            <Icon name="graduation-cap" bold />
+            {identity?.logo ? (
+              <img
+                src={identity.logo}
+                alt=""
+                className="shell-workspace-logo"
+              />
+            ) : (
+              <Icon name="graduation-cap" bold />
+            )}
           </div>
           <div>
-            <div className="logo-name">HelloCampus</div>
-            <div className="logo-sub">{t("Super Admin", "সুপার অ্যাডমিন")}</div>
+            <div className="logo-name" title={workspace}>
+              {workspace}
+            </div>
+            <div className="logo-sub">{role}</div>
           </div>
         </div>
         {nav}
@@ -139,9 +154,17 @@ export function Shell({
           onClick={account}
           aria-label={t("Profile", "প্রোফাইল")}
         >
-          <span className="avatar">SH</span>
+          <span className="avatar" aria-hidden>
+            {name
+              .trim()
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((part) => part[0])
+              .join("")}
+          </span>
           <span>
-            Sobuj Hossen<small>{t("Super Admin", "সুপার অ্যাডমিন")}</small>
+            {name}
+            <small>{role}</small>
           </span>
           <Icon name="caret-up-down" />
         </button>
@@ -216,7 +239,7 @@ export function Shell({
         </button>
       </nav>
       {drawer && (
-        <Modal title="HelloCampus" close={() => setDrawer(false)} drawer>
+        <Modal title={workspace} close={() => setDrawer(false)} drawer>
           {nav}
         </Modal>
       )}

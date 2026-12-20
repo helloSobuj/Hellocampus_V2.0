@@ -11,10 +11,10 @@ export type SchoolIdentity = {
 };
 
 export function SchoolOverview({
-  name,
+  school,
   navigate,
 }: {
-  name: string;
+  school: SchoolIdentity;
   navigate: (page: string) => void;
 }) {
   const { t } = useLocale();
@@ -48,7 +48,7 @@ export function SchoolOverview({
     >
       <div className="school-overview-header">
         <div>
-          <p>{name}</p>
+          <p>{school.name}</p>
           <h1 id="school-overview-title">
             {t("School overview", "স্কুলের সারসংক্ষেপ")}
           </h1>
@@ -71,6 +71,39 @@ export function SchoolOverview({
             <Icon name={icon} /> {label}
           </button>
         ))}
+        <a
+          className="school-quick-action"
+          href={
+            school.preview
+              ? `/school.html?school=${school.id}&role=teacher`
+              : "/school.html?role=teacher"
+          }
+        >
+          <Icon name="chalkboard-teacher" />
+          {t("Teacher demo", "শিক্ষক ডেমো")}
+        </a>
+        <a
+          className="school-quick-action"
+          href={
+            school.preview
+              ? `/school.html?school=${school.id}&role=guardian`
+              : "/school.html?role=guardian"
+          }
+        >
+          <Icon name="users-three" />
+          {t("Guardian demo", "অভিভাবক ডেমো")}
+        </a>
+        <a
+          className="school-quick-action"
+          href={
+            school.preview
+              ? `/school.html?school=${school.id}&role=student`
+              : "/school.html?role=student"
+          }
+        >
+          <Icon name="student" />
+          {t("Student demo", "শিক্ষার্থী ডেমো")}
+        </a>
       </nav>
     </section>
   );

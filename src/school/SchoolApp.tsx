@@ -1,4 +1,5 @@
 import {
+  attendanceKey,
   loadAttendance,
   saveAttendance,
   statuses,
@@ -211,7 +212,7 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
     )
     .sort((first, second) => first.roll - second.roll);
   const key = (s: SchoolStudent) =>
-    [fields.attTakeDate, s.cls, s.sec, s.roll].join("-");
+    attendanceKey(fields.attTakeDate, s.cls, s.sec, s.roll);
   const statusLabel = {
     present: t("Present", "উপস্থিত"),
     absent: t("Absent", "অনুপস্থিত"),
@@ -500,7 +501,7 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
   return (
     <SchoolLayout {...props}>
       {route === "dashboard" && (
-        <SchoolOverview name={school.name} navigate={navigate} />
+        <SchoolOverview school={school} navigate={navigate} />
       )}
       <Page {...props} />
       {person && (

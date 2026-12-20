@@ -35,3 +35,12 @@ export function saveAttendance(schoolId: string, entries: Register) {
     }),
   );
 }
+
+export function attendanceKey(
+  date: string,
+  grade: number,
+  section: string,
+  roll: number,
+) {
+  return [date, grade, section, roll].join("-");
+}
