@@ -15,6 +15,8 @@ import type { SchoolIdentity } from "./SchoolOverview";
 export const schoolTabs = {
   dashboard: ["Dashboard", "ড্যাশবোর্ড", "squares-four"],
   students: ["Students", "শিক্ষার্থী", "users-three"],
+  admissions: ["Admissions", "ভর্তি", "identification-card"],
+  notices: ["Notices", "নোটিশ", "megaphone-simple"],
   teachers: ["Teachers", "শিক্ষক", "chalkboard-teacher"],
   attendance: ["Attendance", "হাজিরা", "clipboard-text"],
   classes: ["Classes & Sections", "শ্রেণি ও শাখা", "books"],
@@ -82,6 +84,8 @@ export function readSchoolDetails({
   const amount = t("Amount", "পরিমাণ");
 
   return {
+    admissions: [],
+    notices: [],
     dashboard: [
       {
         id: "school-summary",

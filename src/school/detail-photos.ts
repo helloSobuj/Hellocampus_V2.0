@@ -1,4 +1,30 @@
+import student0 from "./portraits/student-0.webp";
+import student1 from "./portraits/student-1.webp";
+import student2 from "./portraits/student-2.webp";
+import student3 from "./portraits/student-3.webp";
+import student4 from "./portraits/student-4.webp";
+import student5 from "./portraits/student-5.webp";
+
 export type SchoolPhotos = Record<string, string>;
+
+const sampleStudentPhotos: SchoolPhotos = {
+  "student-9-A-12": student0,
+  "student-7-B-5": student3,
+  "student-10-A-3": student1,
+  "student-6-C-21": student4,
+  "student-8-A-9": student2,
+  "student-6-B-17": student5,
+  "student-9-A-1": student3,
+  "student-10-A-7": student0,
+  "student-8-B-14": student4,
+  "student-7-A-11": student1,
+  "student-9-B-18": student5,
+  "student-10-B-6": student2,
+};
+
+export function getSchoolPhoto(photos: SchoolPhotos, key: string) {
+  return photos[key] ?? sampleStudentPhotos[key];
+}
 
 function photoKey(school: string) {
   return "hellocampus.demo-school-photos." + school;

@@ -1,6 +1,6 @@
 import { Icon, Menu } from "../shared/ui";
 import { SchoolAvatar } from "./SchoolDetails";
-import { studentId, teacherId, type SchoolTab } from "./detail-records";
+import { teacherId, type SchoolTab } from "./detail-records";
 import type { SchoolPhotos } from "./detail-photos";
 import {
   attendanceSectionData,
@@ -35,7 +35,7 @@ export const stuClsLabel = (
   bn: boolean,
 ) =>
   bn
-    ? bnCls[student.cls] + " " + bnSec[student.sec]
+    ? bnCls[student.cls] + (student.sec ? " " + bnSec[student.sec] : " শ্রেণি")
     : "Class " + student.cls + student.sec;
 const attSecLabel = stuClsLabel;
 const perfLabel = (row: { label: string }, bn: boolean) =>
@@ -44,7 +44,6 @@ const perfLabel = (row: { label: string }, bn: boolean) =>
     : row.label;
 export function schoolLists({
   bn,
-  students,
   teachers,
   allStudents,
   allTeachers,
@@ -56,7 +55,6 @@ export function schoolLists({
   photos,
 }: {
   bn: boolean;
-  students: SchoolStudent[];
   teachers: SchoolTeacher[];
   allStudents: SchoolStudent[];
   allTeachers: SchoolTeacher[];
@@ -250,40 +248,6 @@ export function schoolLists({
           <span>{bn ? c.teacherBn : c.teacher}</span>
         </div>
       </button>
-    )),
-    stuList: students.map((s) => (
-      <div className="stu-item" key={s.name + s.roll}>
-        <SchoolAvatar
-          name={bn ? s.bn : s.name}
-          photo={photos["student-" + studentId(s)]}
-        />
-        <div className="who">
-          <div className="n">
-            {bn ? s.bn : s.name}
-            {s.sch && (
-              <span className="sch-badge">{bn ? "বৃত্তি" : "Scholarship"}</span>
-            )}
-          </div>
-          <div className="s">
-            {stuClsLabel(s, bn)} ·{" "}
-            {bn
-              ? "রোল " + toBn(String(s.roll).padStart(2, "0"))
-              : "Roll " + String(s.roll).padStart(2, "0")}
-          </div>
-        </div>
-        <div className="stu-att">
-          <div className="thin-track">
-            <div
-              className="thin-fill"
-              style={{ width: `${s.att}%`, background: `${attColor(s.att)}` }}
-            ></div>
-          </div>
-          <div className="v">
-            {bn ? toBn(s.att + "%") : s.att + "%"} {bn ? "উপস্থিতি" : "present"}
-          </div>
-        </div>
-        {personMenu(s, bn)}
-      </div>
     )),
     topList: top.map((s, i) => (
       <div className="pay-item" key={s.name + s.roll}>

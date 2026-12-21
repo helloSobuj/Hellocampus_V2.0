@@ -65,6 +65,7 @@ export const routineData = [
 
 export const paymentsData = [
   {
+    studentId: "9-A-12",
     name: "Nusrat Jahan",
     bn: "নুসরাত জাহান",
     clsEn: "Class 9A · Roll 12",
@@ -76,6 +77,7 @@ export const paymentsData = [
     bg: "#B94A48",
   },
   {
+    studentId: "7-B-5",
     name: "Tanvir Hasan",
     bn: "তানভীর হাসান",
     clsEn: "Class 7B · Roll 05",
@@ -87,6 +89,7 @@ export const paymentsData = [
     bg: "#2B6CB0",
   },
   {
+    studentId: "10-A-3",
     name: "Farhana Akter",
     bn: "ফারহানা আক্তার",
     clsEn: "Class 10A · Roll 03",
@@ -98,6 +101,7 @@ export const paymentsData = [
     bg: "#1E7A4F",
   },
   {
+    studentId: "6-C-21",
     name: "Rahim Uddin",
     bn: "রহিম উদ্দিন",
     clsEn: "Class 6C · Roll 21",
@@ -109,6 +113,7 @@ export const paymentsData = [
     bg: "#B07D1E",
   },
   {
+    studentId: "8-A-9",
     name: "Sharmin Sultana",
     bn: "শারমিন সুলতানা",
     clsEn: "Class 8A · Roll 09",
@@ -120,10 +125,11 @@ export const paymentsData = [
     bg: "#6B5CA5",
   },
   {
+    studentId: "6-B-17",
     name: "Mehedi Hasan",
     bn: "মেহেদী হাসান",
-    clsEn: "Class 5B · Roll 17",
-    clsBn: "পঞ্চম খ · রোল ১৭",
+    clsEn: "Class 6B · Roll 17",
+    clsBn: "ষষ্ঠ খ · রোল ১৭",
     amt: "৳2,200",
     method: "Nagad",
     mClass: "m-nagad",
@@ -322,7 +328,13 @@ export const bnCls: Record<number, string> = {
   9: "নবম",
   10: "দশম",
 };
-export const bnSec: Record<string, string> = { A: "ক", B: "খ", C: "গ", D: "ঘ" };
+export const bnSec: Record<string, string> = {
+  A: "ক",
+  B: "খ",
+  C: "গ",
+  D: "ঘ",
+  E: "ঙ",
+};
 
 export const studentsSectionData = [
   {

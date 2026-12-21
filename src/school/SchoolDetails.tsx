@@ -1,7 +1,11 @@
-import { useState, type ChangeEvent } from "react";
+import { useState, type ChangeEvent, type ReactNode } from "react";
 import { downloadCsv } from "../platform/demo";
 import { Icon, Tile, useLocale } from "../shared/ui";
-import { prepareProfilePhoto, type SchoolPhotos } from "./detail-photos";
+import {
+  getSchoolPhoto,
+  prepareProfilePhoto,
+  type SchoolPhotos,
+} from "./detail-photos";
 import {
   schoolTabs,
   type DetailRecord,
@@ -102,7 +106,10 @@ export function SchoolDetailDirectory({
               onClick={() => navigate(tab + "/details/" + item.id)}
             >
               {item.photoKey && (
-                <SchoolAvatar name={item.title} photo={photos[item.photoKey]} />
+                <SchoolAvatar
+                  name={item.title}
+                  photo={getSchoolPhoto(photos, item.photoKey)}
+                />
               )}
               <span>
                 <b>{item.title}</b>
@@ -128,13 +135,17 @@ export function SchoolRecordDetail({
   navigate,
   photos,
   changePhoto,
-}: Omit<Props, "records"> & { record?: DetailRecord }) {
+  children,
+}: Omit<Props, "records"> & {
+  record?: DetailRecord;
+  children?: ReactNode;
+}) {
   const { t } = useLocale();
   const [photoError, setPhotoError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [en, bn, icon] = schoolTabs[tab];
   const photoKey = record?.photoKey;
-  const currentPhoto = photoKey ? photos[photoKey] : undefined;
+  const currentPhoto = photoKey ? getSchoolPhoto(photos, photoKey) : undefined;
   async function pickPhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
@@ -204,7 +215,7 @@ export function SchoolRecordDetail({
                   disabled={uploading}
                 />
               </label>
-              {currentPhoto && (
+              {photos[photoKey] && (
                 <button
                   type="button"
                   className="school-detail-back"
@@ -234,6 +245,7 @@ export function SchoolRecordDetail({
             </div>
           )}
           <div className="school-detail-actions">
+            {children}
             {record.related && (
               <button
                 type="button"

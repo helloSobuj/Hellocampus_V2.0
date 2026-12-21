@@ -1,4 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
+import { schoolTabs } from "./detail-records";
+import { Icon } from "../shared/ui";
 import { brandForeground, type SchoolIdentity } from "./SchoolOverview";
 export type LayoutProps = {
   school: SchoolIdentity;
@@ -104,6 +106,23 @@ export function SchoolLayout({
               <span className="lbl">{t("Attendance", "উপস্থিতি")}</span>
               <span className="nav-badge amber">94%</span>
             </button>
+
+            {(["admissions", "notices"] as const).map((tab) => {
+              const [en, bn, icon] = schoolTabs[tab];
+              return (
+                <button
+                  key={tab}
+                  data-nav={tab}
+                  type="button"
+                  aria-current={active === tab ? "page" : undefined}
+                  className={"nav-item" + (active === tab ? " active" : "")}
+                  onClick={() => navigate(tab)}
+                >
+                  <Icon name={icon} />
+                  <span className="lbl">{t(en, bn)}</span>
+                </button>
+              );
+            })}
 
             <div className="nav-group-label">{t("Academic", "একাডেমিক")}</div>
             <button

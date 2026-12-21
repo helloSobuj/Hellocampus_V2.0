@@ -1,8 +1,18 @@
+import { Icon } from "../shared/ui";
 import type { LayoutProps } from "./layout";
-export function FeesView({ t, number, slots }: LayoutProps) {
+export function FeesView({ t, number, slots, actions }: LayoutProps) {
   return (
     <>
       <div className="bento view" id="viewFees">
+        <section className="card g12 school-ops-card">
+          <button
+            type="button"
+            className="school-quick-action"
+            onClick={actions.openDueFees}
+          >
+            <Icon name="wallet" /> {t("View outstanding fees", "বকেয়া ফি দেখুন")}
+          </button>
+        </section>
         <section className="card g3" style={{ animationDelay: ".02s" }}>
           <div className="kpi-row">
             <div>

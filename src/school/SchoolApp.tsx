@@ -11,7 +11,11 @@ import {
   type DetailRecord,
   type SchoolTab,
 } from "./detail-records";
-import { readSchoolPhotos, saveSchoolPhoto } from "./detail-photos";
+import {
+  getSchoolPhoto,
+  readSchoolPhotos,
+  saveSchoolPhoto,
+} from "./detail-photos";
 import {
   attendanceKey,
   loadAttendance,
@@ -19,6 +23,22 @@ import {
   statuses,
   type Status,
 } from "./attendance-store";
+import { AdmissionsView } from "./AdmissionsView";
+import { NoticesView } from "./NoticesView";
+import { PendingAttendance, SchoolTasks } from "./SchoolTasks";
+import {
+  OutstandingFees,
+  StudentHistory,
+  StudentTable,
+} from "./StudentRecords";
+import {
+  getDueFees,
+  isAdmissionPending,
+  readOperations,
+  saveOperations,
+  type SchoolOperations,
+} from "./school-operations";
+import "./school-operations.css";
 import { SchoolOverview, type SchoolIdentity } from "./SchoolOverview";
 import { ClassesView } from "./ClassesView";
 import { ExamsView } from "./ExamsView";
@@ -38,7 +58,7 @@ import { StudentsView } from "./StudentsView";
 import { TeachersView } from "./TeachersView";
 import { AttendanceView } from "./AttendanceView";
 import { SchoolChart } from "./charts";
-import { schoolLists, toBn } from "./lists";
+import { schoolLists, stuClsLabel, toBn } from "./lists";
 import {
   studentsData,
   teachersData,
@@ -65,6 +85,11 @@ const pages = {
 };
 function fromHash() {
   return location.hash.slice(1);
+}
+function dhakaDate() {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Dhaka" }).format(
+    new Date(),
+  );
 }
 function scrollToSection(id: string) {
   requestAnimationFrame(() =>
@@ -107,19 +132,36 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
   const [notifying, setNotifying] = useState(false);
   const [students, setStudents] = useState(studentsData);
   const [teachers, setTeachers] = useState(teachersData);
+  const [operations, setOperations] = useState(() => readOperations(school.id));
+  const updateOperations = (
+    update: (current: SchoolOperations) => SchoolOperations,
+  ) => {
+    try {
+      const next = update(readOperations(school.id));
+      saveOperations(school.id, next);
+      setOperations(next);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const today = dhakaDate();
   const [photos, setPhotos] = useState(() => readSchoolPhotos(school.id));
   const [filters, setFilters] = useState({ student: "all", teacher: "all" });
   const [fields, setFields] = useState<Record<string, string>>({
     topSearch: "",
     stuSearch: "",
+    stuSection: "all",
     teaSearch: "",
     attTakeClass: "9",
     attTakeSection: "A",
     attTakeDate: "2026-12-08",
   });
-  const [attendance, setAttendance] = useState<Record<string, Status>>(() =>
+  const [savedAttendance, setSavedAttendance] = useState(() =>
     loadAttendance(school.id),
   );
+  const [attendance, setAttendance] =
+    useState<Record<string, Status>>(savedAttendance);
   const [saveFailed, setSaveFailed] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -167,10 +209,39 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
     return () => window.removeEventListener("pointerdown", close);
   }, [notifying]);
 
-  const [tab, section, detailId] = active.split("/");
-  const route = Object.hasOwn(pages, tab) ? (tab as SchoolTab) : "dashboard";
+  const [tab, section, detailId, detailKind] = active.split("/");
+  const route = Object.hasOwn(schoolTabs, tab)
+    ? (tab as SchoolTab)
+    : "dashboard";
   const detailsOpen = section === "details";
-  const Page = pages[route];
+  const customTab = route === "admissions" || route === "notices";
+  const Page = customTab ? null : pages[route];
+  const studentForHistory =
+    route === "students" && detailsOpen && detailId
+      ? students.find((student) => studentId(student) === detailId)
+      : undefined;
+  const studentHistory =
+    studentForHistory && (detailKind === "attendance" || detailKind === "fees")
+      ? detailKind
+      : null;
+  const pendingSections = [
+    ...new Map(
+      students
+        .filter(
+          (student) =>
+            !savedAttendance[
+              attendanceKey(today, student.cls, student.sec, student.roll)
+            ],
+        )
+        .map(({ cls, sec }) => [cls + "-" + sec, { cls, sec }]),
+    ).values(),
+  ].sort((a, b) => a.cls - b.cls || a.sec.localeCompare(b.sec));
+  const formatDate = (date: string) =>
+    new Intl.DateTimeFormat(bn ? "bn-BD" : "en-GB", {
+      dateStyle: "medium",
+      timeZone: "UTC",
+    }).format(new Date(date + "T00:00:00Z"));
+
   const number = (value: string | number) => (bn ? toBn(value) : String(value));
   const setFilter: LayoutProps["setFilter"] = (group, value) =>
     setFilters((current) => ({ ...current, [group]: value }));
@@ -191,14 +262,14 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
   const studentList = students.filter(
     (s) =>
       (filters.student === "all" || filters.student === String(s.cls)) &&
+      (fields.stuSection === "all" || fields.stuSection === s.sec) &&
       matches(fields.topSearch + " " + fields.stuSearch, [
         s.name,
         s.bn,
-        s.cls + s.sec,
-        s.roll,
-        toBn(s.roll),
-        "Class",
-        "Roll",
+        stuClsLabel(s, false),
+        stuClsLabel(s, true),
+        "Roll " + String(s.roll).padStart(2, "0"),
+        "রোল " + toBn(String(s.roll).padStart(2, "0")),
       ]),
   );
   const teacherList = teachers.filter(
@@ -240,15 +311,16 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
       " " +
       statusLabel[status],
   );
-  const dateLabel = fields.attTakeDate
-    ? new Intl.DateTimeFormat(bn ? "bn-BD" : "en-GB", {
-        dateStyle: "medium",
-        timeZone: "UTC",
-      }).format(new Date(fields.attTakeDate + "T00:00:00Z"))
-    : "";
+  const dateLabel = fields.attTakeDate ? formatDate(fields.attTakeDate) : "";
+  const openAttendance = (cls: number, sec: string) => {
+    changeField("attTakeClass", String(cls));
+    changeField("attTakeSection", sec);
+    changeField("attTakeDate", today);
+    navigate("attendance");
+    scrollToSection("sec-take-attendance");
+  };
   const lists = schoolLists({
     bn,
-    students: studentList,
     teachers: teacherList,
     allStudents: students,
     allTeachers: teachers,
@@ -256,6 +328,7 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
     selectClass: (cls) => {
       if (route === "classes") navigate("students");
       setFilter("student", cls);
+      changeField("stuSection", "all");
       scrollToSection("sec-stu-directory");
     },
     selectDepartment: (dept) => {
@@ -277,7 +350,7 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
   const records = readSchoolDetails({
     students,
     teachers,
-    attendance: detailsOpen ? loadAttendance(school.id) : attendance,
+    attendance: savedAttendance,
     school,
     date: fields.attTakeDate,
     t,
@@ -381,6 +454,13 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
     subjectChart: <SchoolChart kind="subjects" />,
     typeChart: <SchoolChart kind="teacherType" />,
     attViewChart: <SchoolChart kind="attendance" />,
+    stuList: (
+      <StudentTable
+        students={studentList}
+        photos={photos}
+        navigate={navigate}
+      />
+    ),
     stuCount: number(studentList.length) + " " + t("students", "শিক্ষার্থী"),
     teaCount: number(teacherList.length) + " " + t("teachers", "শিক্ষক"),
     teaKpiTotal: number(68 + teachers.length - teachersData.length),
@@ -424,7 +504,7 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
       <div key={key(s)} className="stu-item att-take-item">
         <SchoolAvatar
           name={t(s.name, s.bn)}
-          photo={photos["student-" + studentId(s)]}
+          photo={getSchoolPhoto(photos, "student-" + studentId(s))}
         />
         <div className="who">
           <div className="n">{t(s.name, s.bn)}</div>
@@ -487,6 +567,7 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
       ]);
       setFilter("student", "all");
       changeField("stuSearch", "");
+      changeField("stuSection", "all");
       changeField("topSearch", "");
       scrollToSection("sec-stu-directory");
     },
@@ -529,6 +610,7 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
             roster.map((student) => [key(student), statusOf(student)]),
           ),
         );
+        setSavedAttendance(loadAttendance(school.id));
         setSaved(true);
         setSaveFailed(false);
       } catch {
@@ -537,6 +619,7 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
       }
     },
     attQuickTakeBtn: () => scrollToSection("sec-take-attendance"),
+    openDueFees: () => navigate("fees/due"),
   };
   const props: LayoutProps = {
     school,
@@ -555,7 +638,6 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
     notifying,
     unread,
     visible: {
-      stuEmpty: studentList.length === 0,
       teaEmpty: teacherList.length === 0,
       payEmpty: payments.length === 0,
       attTakeEmpty: roster.length === 0,
@@ -564,7 +646,15 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
   };
   return (
     <SchoolLayout {...props}>
-      {detailsOpen ? (
+      {studentForHistory && studentHistory ? (
+        <StudentHistory
+          student={studentForHistory}
+          photos={photos}
+          kind={studentHistory}
+          attendance={savedAttendance}
+          navigate={navigate}
+        />
+      ) : detailsOpen && !customTab ? (
         detailId ? (
           <SchoolRecordDetail
             key={active}
@@ -575,7 +665,26 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
             changePhoto={(photoKey, photo) =>
               setPhotos(saveSchoolPhoto(school.id, photoKey, photo))
             }
-          />
+          >
+            {studentForHistory &&
+              (["attendance", "fees"] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  className="school-quick-action"
+                  onClick={() =>
+                    navigate("students/details/" + detailId + "/" + kind)
+                  }
+                >
+                  <Icon
+                    name={kind === "attendance" ? "clipboard-text" : "wallet"}
+                  />
+                  {kind === "attendance"
+                    ? t("View attendance", "হাজিরা দেখুন")
+                    : t("View fees", "ফি দেখুন")}
+                </button>
+              ))}
+          </SchoolRecordDetail>
         ) : (
           <SchoolDetailDirectory
             key={route}
@@ -588,21 +697,109 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
       ) : (
         <>
           {route === "dashboard" ? (
-            <SchoolOverview school={school} navigate={navigate} />
+            <>
+              <SchoolOverview school={school} navigate={navigate} />
+              <SchoolTasks
+                dateLabel={formatDate(today)}
+                tasks={[
+                  {
+                    icon: "clipboard-text",
+                    tone: "green",
+                    label: t(
+                      "Sections with attendance pending",
+                      "যেসব শাখার হাজিরা বাকি",
+                    ),
+                    count: pendingSections.length,
+                    open: () => navigate("attendance/pending"),
+                  },
+                  {
+                    icon: "wallet",
+                    tone: "amber",
+                    label: t(
+                      "Students with outstanding fees",
+                      "যাদের ফি বকেয়া",
+                    ),
+                    count: getDueFees(students).length,
+                    open: () => navigate("fees/due"),
+                  },
+                  {
+                    icon: "identification-card",
+                    tone: "blue",
+                    label: t(
+                      "Applications needing review",
+                      "যেসব আবেদন পর্যালোচনা বাকি",
+                    ),
+                    count: operations.admissions.filter((record) =>
+                      isAdmissionPending(record.status),
+                    ).length,
+                    open: () => navigate("admissions/pending"),
+                  },
+                ]}
+              />
+            </>
           ) : (
             <header className="school-tab-header">
               <h1>{t(schoolTabs[route][0], schoolTabs[route][1])}</h1>
-              <button
-                type="button"
-                className="school-quick-action"
-                onClick={() => navigate(route + "/details")}
-              >
-                <Icon name="list-magnifying-glass" />
-                {t("View details", "বিস্তারিত দেখুন")}
-              </button>
+              {!customTab && !section && (
+                <button
+                  type="button"
+                  className="school-quick-action"
+                  onClick={() => navigate(route + "/details")}
+                >
+                  <Icon name="list-magnifying-glass" />
+                  {t("View details", "বিস্তারিত দেখুন")}
+                </button>
+              )}
             </header>
           )}
-          <Page {...props} />
+          {route === "admissions" ? (
+            <AdmissionsView
+              key={active}
+              admissions={operations.admissions}
+              recordId={detailsOpen ? detailId : undefined}
+              pendingOnly={section === "pending"}
+              navigate={navigate}
+              save={(admission) =>
+                updateOperations((current) => ({
+                  ...current,
+                  admissions: current.admissions.some(
+                    (record) => record.id === admission.id,
+                  )
+                    ? current.admissions.map((record) =>
+                        record.id === admission.id ? admission : record,
+                      )
+                    : [admission, ...current.admissions],
+                }))
+              }
+            />
+          ) : route === "notices" ? (
+            <NoticesView
+              notices={operations.notices}
+              students={students}
+              teachers={teachers}
+              save={(notice) =>
+                updateOperations((current) => ({
+                  ...current,
+                  notices: [notice, ...current.notices],
+                }))
+              }
+            />
+          ) : route === "fees" && section === "due" ? (
+            <OutstandingFees
+              students={students}
+              photos={photos}
+              navigate={navigate}
+            />
+          ) : route === "attendance" && section === "pending" ? (
+            <PendingAttendance
+              dateLabel={formatDate(today)}
+              pendingSections={pendingSections}
+              navigate={navigate}
+              openAttendance={openAttendance}
+            />
+          ) : (
+            Page && <Page {...props} />
+          )}
         </>
       )}
     </SchoolLayout>

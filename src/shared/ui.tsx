@@ -70,14 +70,16 @@ export function Menu({
   label,
   trigger,
   items,
+  triggerClassName = "trigger",
 }: {
   label: string;
   trigger: ReactNode;
-  items: [string, () => void][];
+  items: [string, string | (() => void)][];
+  triggerClassName?: string;
 }) {
   return (
     <Dropdown.Root>
-      <Dropdown.Trigger className="trigger" aria-label={label}>
+      <Dropdown.Trigger className={triggerClassName} aria-label={label}>
         {trigger}
       </Dropdown.Trigger>
       <Dropdown.Portal>
@@ -90,11 +92,19 @@ export function Menu({
             if (document.querySelector("[role=dialog]")) e.preventDefault();
           }}
         >
-          {items.map(([text, action]) => (
-            <Dropdown.Item key={text} onSelect={action}>
-              {text}
-            </Dropdown.Item>
-          ))}
+          {items.map(([text, action]) =>
+            typeof action === "string" ? (
+              <Dropdown.Item key={text} asChild>
+                <a className="menu-link" href={action}>
+                  {text}
+                </a>
+              </Dropdown.Item>
+            ) : (
+              <Dropdown.Item key={text} onSelect={action}>
+                {text}
+              </Dropdown.Item>
+            ),
+          )}
         </Dropdown.Content>
       </Dropdown.Portal>
     </Dropdown.Root>

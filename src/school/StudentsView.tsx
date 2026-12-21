@@ -1,10 +1,11 @@
+import { bnSec } from "./data";
+import { sections } from "./school-operations";
 import type { LayoutProps } from "./layout";
 export function StudentsView({
   t,
   number,
   actions,
   slots,
-  visible,
   fields,
   changeField,
   filters,
@@ -281,16 +282,19 @@ export function StudentsView({
                 {t("Student Directory", "শিক্ষার্থী ডিরেক্টরি")}
               </div>
               <div className="card-sub">
-                <span id="stuCount">{slots["stuCount"]}</span>
+                <span id="stuCount" role="status">
+                  {slots["stuCount"]}
+                </span>
               </div>
             </div>
           </div>
-          <div style={{ display: "flex", gap: "10px", marginBottom: "12px" }}>
+          <div className="school-directory-controls">
             <div className="stu-search">
               <i className="ph ph-magnifying-glass"></i>
               <input
                 id="stuSearch"
-                type="text"
+                type="search"
+                aria-label={t("Search name or roll", "নাম বা রোল খুঁজুন")}
                 value={fields["stuSearch"]}
                 onChange={(event) =>
                   changeField("stuSearch", event.target.value)
@@ -298,9 +302,25 @@ export function StudentsView({
                 placeholder={t("Search name or roll...", "নাম বা রোল খুঁজুন...")}
               />
             </div>
+            <select
+              className="input school-section-select"
+              aria-label={t("Filter by section", "শাখা দিয়ে ফিল্টার করুন")}
+              value={fields.stuSection}
+              onChange={(event) =>
+                changeField("stuSection", event.target.value)
+              }
+            >
+              <option value="all">{t("All sections", "সব শাখা")}</option>
+              {sections.map((section) => (
+                <option key={section} value={section}>
+                  {t("Section " + section, bnSec[section] + " শাখা")}
+                </option>
+              ))}
+            </select>
             <button
               className="btn-primary"
               id="addStudentBtn"
+              aria-label={t("Add Student", "শিক্ষার্থী যোগ করুন")}
               onClick={actions["addStudentBtn"]}
             >
               <i className="ph-bold ph-plus"></i>
@@ -310,6 +330,7 @@ export function StudentsView({
           <div className="chip-row" id="stuChips">
             <button
               data-filter="all"
+              aria-pressed={filters.student === "all"}
               className={
                 "filter-chip" + (filters.student === "all" ? " on" : "")
               }
@@ -319,6 +340,7 @@ export function StudentsView({
             </button>
             <button
               data-filter="6"
+              aria-pressed={filters.student === "6"}
               className={"filter-chip" + (filters.student === "6" ? " on" : "")}
               onClick={() => setFilter("student", "6")}
             >
@@ -326,6 +348,7 @@ export function StudentsView({
             </button>
             <button
               data-filter="7"
+              aria-pressed={filters.student === "7"}
               className={"filter-chip" + (filters.student === "7" ? " on" : "")}
               onClick={() => setFilter("student", "7")}
             >
@@ -333,6 +356,7 @@ export function StudentsView({
             </button>
             <button
               data-filter="8"
+              aria-pressed={filters.student === "8"}
               className={"filter-chip" + (filters.student === "8" ? " on" : "")}
               onClick={() => setFilter("student", "8")}
             >
@@ -340,6 +364,7 @@ export function StudentsView({
             </button>
             <button
               data-filter="9"
+              aria-pressed={filters.student === "9"}
               className={"filter-chip" + (filters.student === "9" ? " on" : "")}
               onClick={() => setFilter("student", "9")}
             >
@@ -347,6 +372,7 @@ export function StudentsView({
             </button>
             <button
               data-filter="10"
+              aria-pressed={filters.student === "10"}
               className={
                 "filter-chip" + (filters.student === "10" ? " on" : "")
               }
@@ -356,22 +382,6 @@ export function StudentsView({
             </button>
           </div>
           <div id="stuList">{slots["stuList"]}</div>
-          <div id="stuEmpty" hidden={!visible["stuEmpty"]}>
-            <i
-              className="ph ph-magnifying-glass"
-              style={{
-                fontSize: "34px",
-                display: "block",
-                marginBottom: "8px",
-              }}
-            ></i>
-            <span>
-              {t(
-                "No student found. Try another search.",
-                "কোনো শিক্ষার্থী পাওয়া যায়নি। অন্য কিছু খুঁজুন।",
-              )}
-            </span>
-          </div>
         </section>
 
         <section className="card s-side" style={{ animationDelay: ".34s" }}>

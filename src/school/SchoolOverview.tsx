@@ -1,4 +1,4 @@
-import { Icon, useLocale } from "../shared/ui";
+import { Icon, Menu, useLocale } from "../shared/ui";
 
 export type SchoolIdentity = {
   id: string;
@@ -18,6 +18,11 @@ export function SchoolOverview({
   navigate: (page: string) => void;
 }) {
   const { t } = useLocale();
+  const demoHref = (role: string) => {
+    const query = new URLSearchParams({ role });
+    if (school.preview) query.set("school", school.id);
+    return "/school.html?" + query;
+  };
   const shortcuts = [
     {
       page: "attendance",
@@ -80,39 +85,21 @@ export function SchoolOverview({
             <Icon name={icon} /> {label}
           </button>
         ))}
-        <a
-          className="school-quick-action"
-          href={
-            school.preview
-              ? `/school.html?school=${school.id}&role=teacher`
-              : "/school.html?role=teacher"
+        <Menu
+          label={t("Role demos", "ভূমিকার ডেমো")}
+          triggerClassName="school-quick-action"
+          trigger={
+            <>
+              <Icon name="users-three" /> {t("Role demos", "ভূমিকার ডেমো")}{" "}
+              <Icon name="caret-down" />
+            </>
           }
-        >
-          <Icon name="chalkboard-teacher" />
-          {t("Teacher demo", "শিক্ষক ডেমো")}
-        </a>
-        <a
-          className="school-quick-action"
-          href={
-            school.preview
-              ? `/school.html?school=${school.id}&role=guardian`
-              : "/school.html?role=guardian"
-          }
-        >
-          <Icon name="users-three" />
-          {t("Guardian demo", "অভিভাবক ডেমো")}
-        </a>
-        <a
-          className="school-quick-action"
-          href={
-            school.preview
-              ? `/school.html?school=${school.id}&role=student`
-              : "/school.html?role=student"
-          }
-        >
-          <Icon name="student" />
-          {t("Student demo", "শিক্ষার্থী ডেমো")}
-        </a>
+          items={[
+            [t("Teacher demo", "শিক্ষক ডেমো"), demoHref("teacher")],
+            [t("Guardian demo", "অভিভাবক ডেমো"), demoHref("guardian")],
+            [t("Student demo", "শিক্ষার্থী ডেমো"), demoHref("student")],
+          ]}
+        />
       </nav>
     </section>
   );

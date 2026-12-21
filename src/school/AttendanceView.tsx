@@ -79,6 +79,7 @@ export function AttendanceView({
                 <option value="B">{t("Section B", "খ শাখা")}</option>
                 <option value="C">{t("Section C", "গ শাখা")}</option>
                 <option value="D">{t("Section D", "ঘ শাখা")}</option>
+                <option value="E">{t("Section E", "ঙ শাখা")}</option>
               </select>
             </div>
             <div className="field">
