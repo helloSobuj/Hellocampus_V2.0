@@ -1,13 +1,12 @@
+import type { AcademicSession } from "./academic-data";
 import { useState } from "react";
 import { Icon, Modal, Tile, useLocale } from "../shared/ui";
-import { bnSec, type SchoolStudent, type SchoolTeacher } from "./data";
+import type { SchoolStudent, SchoolTeacher } from "./data";
 import { studentId, teacherId } from "./detail-records";
 import { stuClsLabel } from "./lists";
 import { SchoolTable } from "./SchoolTable";
 import {
   audienceLabels,
-  grades,
-  sections,
   type Audience,
   type AudienceRole,
   type Notice,
@@ -32,11 +31,13 @@ function audienceText(
 
 export function NoticesView({
   notices,
+  session,
   students,
   teachers,
   save,
 }: {
   notices: Notice[];
+  session: AcademicSession;
   students: SchoolStudent[];
   teachers: SchoolTeacher[];
   save: (notice: Notice) => boolean;
@@ -120,6 +121,7 @@ export function NoticesView({
       />
       {composing && (
         <NoticeComposer
+          session={session}
           students={students}
           teachers={teachers}
           close={() => setComposing(false)}
@@ -150,11 +152,13 @@ export function NoticesView({
 
 function NoticeComposer({
   students,
+  session,
   teachers,
   close,
   publish,
 }: {
   students: SchoolStudent[];
+  session: AcademicSession;
   teachers: SchoolTeacher[];
   close: () => void;
   publish: (notice: Notice) => boolean;
@@ -166,6 +170,9 @@ function NoticeComposer({
   const [preview, setPreview] = useState(false);
   const [error, setError] = useState("");
   const targeted = Boolean(audience.grade);
+  const sections =
+    session.classes.find(({ grade }) => String(grade) === audience.grade)
+      ?.sections ?? [];
   const matchingStudents = students.filter(
     (student) =>
       (!targeted || String(student.cls) === audience.grade) &&
@@ -349,9 +356,9 @@ function NoticeComposer({
                 }
               >
                 <option value="">{t("All classes", "সব শ্রেণি")}</option>
-                {grades.map((grade) => (
-                  <option key={grade} value={grade}>
-                    {num(grade)}
+                {session.classes.map((group) => (
+                  <option key={group.grade} value={group.grade}>
+                    {t(group.name, group.bn)}
                   </option>
                 ))}
               </select>
@@ -368,8 +375,8 @@ function NoticeComposer({
               >
                 <option value="">{t("All sections", "সব শাখা")}</option>
                 {sections.map((section) => (
-                  <option key={section} value={section}>
-                    {bn ? bnSec[section] : section}
+                  <option key={section.code} value={section.code}>
+                    {t(section.name, section.bn)}
                   </option>
                 ))}
               </select>

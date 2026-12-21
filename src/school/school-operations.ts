@@ -1,8 +1,11 @@
-import type { SchoolStudent } from "./data";
+import {
+  academicStudents,
+  demoYear,
+  initialAcademicSetup,
+  type AcademicSetup,
+} from "./academic-data";
+import type { SchoolStudent, SchoolTeacher } from "./data";
 import { studentId } from "./detail-records";
-
-export const grades = [6, 7, 8, 9, 10];
-export const sections = ["A", "B", "C", "D", "E"];
 
 export const admissionStatuses = [
   "submitted",
@@ -10,6 +13,7 @@ export const admissionStatuses = [
   "selected",
   "waitlisted",
   "rejected",
+  "admitted",
 ] as const;
 export type AdmissionStatus = (typeof admissionStatuses)[number];
 export type Admission = {
@@ -18,6 +22,7 @@ export type Admission = {
   guardian: string;
   phone: string;
   grade: number;
+  year?: number;
   status: AdmissionStatus;
   birthCertificate: boolean;
   previousRecord: boolean;
@@ -30,6 +35,7 @@ export const admissionLabels: Record<AdmissionStatus, [string, string]> = {
   selected: ["Selected", "নির্বাচিত"],
   waitlisted: ["Waitlisted", "অপেক্ষমাণ"],
   rejected: ["Rejected", "প্রত্যাখ্যাত"],
+  admitted: ["Enrolled", "ভর্তি সম্পন্ন"],
 };
 export const admissionTones: Record<AdmissionStatus, string> = {
   submitted: "blue",
@@ -37,6 +43,7 @@ export const admissionTones: Record<AdmissionStatus, string> = {
   selected: "green",
   waitlisted: "violet",
   rejected: "rose",
+  admitted: "green",
 };
 
 const sampleAdmissions: Admission[] = [
@@ -92,13 +99,23 @@ export type Notice = {
   publishedAt: string;
 };
 
-export type SchoolOperations = { admissions: Admission[]; notices: Notice[] };
+export type SchoolOperations = {
+  admissions: Admission[];
+  notices: Notice[];
+  academic: AcademicSetup;
+  addedTeachers: SchoolTeacher[];
+};
 function operationsKey(schoolId: string) {
   return "hellocampus.demo-school-operations." + schoolId;
 }
 
 export function readOperations(schoolId: string): SchoolOperations {
-  const fallback = { admissions: sampleAdmissions, notices: [] };
+  const fallback = {
+    admissions: sampleAdmissions,
+    notices: [],
+    academic: initialAcademicSetup,
+    addedTeachers: [],
+  };
   try {
     const value = JSON.parse(
       localStorage.getItem(operationsKey(schoolId)) ?? "null",
@@ -108,7 +125,20 @@ export function readOperations(schoolId: string): SchoolOperations {
       Array.isArray(value.admissions) &&
       Array.isArray(value.notices)
     )
-      return value;
+      return {
+        admissions: value.admissions,
+        notices: value.notices,
+        addedTeachers: Array.isArray(value.addedTeachers)
+          ? value.addedTeachers
+          : [],
+        academic:
+          value.academic &&
+          Array.isArray(value.academic.sessions) &&
+          value.academic.sessions.length > 0 &&
+          Array.isArray(value.academic.enrollments)
+            ? value.academic
+            : initialAcademicSetup,
+      };
   } catch {
     return fallback;
   }
@@ -121,6 +151,70 @@ export function saveOperations(schoolId: string, operations: SchoolOperations) {
 
 export const isAdmissionPending = (status: AdmissionStatus) =>
   status === "submitted" || status === "review";
+
+export type EnrollmentIssue =
+  | "already-enrolled"
+  | "not-selected"
+  | "invalid-section"
+  | "invalid-roll"
+  | "duplicate-roll"
+  | "storage";
+
+export function enrollAdmission(
+  operations: SchoolOperations,
+  id: string,
+  section: string,
+  roll: number,
+): SchoolOperations | EnrollmentIssue {
+  const record = operations.admissions.find((admission) => admission.id === id);
+  const { academic } = operations;
+  if (academic.enrollments.some(({ admissionId }) => admissionId === id))
+    return "already-enrolled";
+  if (
+    record?.status !== "selected" ||
+    !record.birthCertificate ||
+    !record.previousRecord
+  )
+    return "not-selected";
+  const year = record.year ?? demoYear;
+  const group = academic.sessions
+    .find((entry) => entry.year === year)
+    ?.classes.find(({ grade }) => grade === record.grade);
+  if (!group?.sections.some(({ code }) => code === section))
+    return "invalid-section";
+  if (!Number.isInteger(roll) || roll < 1 || roll > 9999) return "invalid-roll";
+  if (
+    academicStudents(academic, year).some(
+      (student) =>
+        student.cls === record.grade &&
+        student.sec === section &&
+        student.roll === roll,
+    )
+  )
+    return "duplicate-roll";
+  return {
+    ...operations,
+    admissions: operations.admissions.map((admission) =>
+      admission.id === id ? { ...admission, status: "admitted" } : admission,
+    ),
+    academic: {
+      ...academic,
+      enrollments: [
+        {
+          admissionId: id,
+          year,
+          grade: record.grade,
+          section,
+          roll,
+          name: record.name,
+          guardian: record.guardian,
+          phone: record.phone,
+        },
+        ...academic.enrollments,
+      ],
+    },
+  };
+}
 
 const dueAmounts = new Map([
   ["8-A-9", 2200],

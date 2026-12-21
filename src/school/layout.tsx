@@ -1,9 +1,11 @@
+import type { AcademicSession } from "./academic-data";
 import type { CSSProperties, ReactNode } from "react";
 import { schoolTabs } from "./detail-records";
 import { Icon } from "../shared/ui";
 import { brandForeground, type SchoolIdentity } from "./SchoolOverview";
 export type LayoutProps = {
   school: SchoolIdentity;
+  session: AcademicSession;
   t: (english: string, bangla: string) => string;
   number: (value: string | number) => string;
   actions: Record<string, () => void>;
@@ -23,6 +25,7 @@ export type LayoutProps = {
 };
 export function SchoolLayout({
   school,
+  session,
   t,
   number,
   actions,
@@ -282,7 +285,9 @@ export function SchoolLayout({
             </div>
             <span className="year-pill">
               <i className="ph-bold ph-calendar-blank"></i>
-              <span>{t("Session 2026", "সেশন ২০২৬")}</span>
+              <span>
+                {t("Session", "শিক্ষাবর্ষ")} {number(session.year)}
+              </span>
             </span>
 
             <div className="top-search">

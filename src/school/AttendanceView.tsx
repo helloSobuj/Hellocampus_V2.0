@@ -1,6 +1,7 @@
 import type { LayoutProps } from "./layout";
 export function AttendanceView({
   t,
+  session,
   number,
   actions,
   slots,
@@ -8,6 +9,9 @@ export function AttendanceView({
   fields,
   changeField,
 }: LayoutProps) {
+  const group = session.classes.find(
+    ({ grade }) => String(grade) === fields.attTakeClass,
+  );
   return (
     <>
       <div className="bento view" id="viewAttendance">
@@ -56,11 +60,14 @@ export function AttendanceView({
                   changeField("attTakeClass", event.target.value)
                 }
               >
-                <option value="6">{t("Class 6", "ষষ্ঠ শ্রেণি")}</option>
-                <option value="7">{t("Class 7", "সপ্তম শ্রেণি")}</option>
-                <option value="8">{t("Class 8", "অষ্টম শ্রেণি")}</option>
-                <option value="9">{t("Class 9", "নবম শ্রেণি")}</option>
-                <option value="10">{t("Class 10", "দশম শ্রেণি")}</option>
+                {!session.classes.length && (
+                  <option value="">{t("No classes", "শ্রেণি নেই")}</option>
+                )}
+                {session.classes.map((entry) => (
+                  <option key={entry.grade} value={entry.grade}>
+                    {t(entry.name, entry.bn)}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="field">
@@ -75,11 +82,14 @@ export function AttendanceView({
                   changeField("attTakeSection", event.target.value)
                 }
               >
-                <option value="A">{t("Section A", "ক শাখা")}</option>
-                <option value="B">{t("Section B", "খ শাখা")}</option>
-                <option value="C">{t("Section C", "গ শাখা")}</option>
-                <option value="D">{t("Section D", "ঘ শাখা")}</option>
-                <option value="E">{t("Section E", "ঙ শাখা")}</option>
+                {!group?.sections.length && (
+                  <option value="">{t("No sections", "শাখা নেই")}</option>
+                )}
+                {group?.sections.map((entry) => (
+                  <option key={entry.code} value={entry.code}>
+                    {t(entry.name, entry.bn)}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="field">
@@ -90,6 +100,8 @@ export function AttendanceView({
                 className="input"
                 type="date"
                 id="attTakeDate"
+                min={session.year + "-01-01"}
+                max={session.year + "-12-31"}
                 value={fields["attTakeDate"]}
                 onChange={(event) =>
                   changeField("attTakeDate", event.target.value)

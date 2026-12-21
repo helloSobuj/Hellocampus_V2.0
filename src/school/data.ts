@@ -859,6 +859,11 @@ export const leaveData = [
   },
 ];
 
-export type SchoolStudent = (typeof studentsData)[number];
+export type SchoolStudent = (typeof studentsData)[number] & {
+  id?: string;
+  year?: number;
+  guardian?: string;
+  guardianPhone?: string;
+};
 export type SchoolTeacher = (typeof teachersData)[number];
 export type Payment = (typeof paymentsData)[number];

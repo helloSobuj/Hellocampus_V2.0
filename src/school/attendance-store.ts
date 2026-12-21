@@ -44,3 +44,12 @@ export function attendanceKey(
 ) {
   return [date, grade, section, roll].join("-");
 }
+
+export function studentAttendanceKey(
+  date: string,
+  student: { id?: string; cls: number; sec: string; roll: number },
+) {
+  return student.id
+    ? date + "-" + student.id
+    : attendanceKey(date, student.cls, student.sec, student.roll);
+}

@@ -320,3 +320,45 @@
     padding-inline: 4px;
   }
 }
+
+.school-academic {
+  display: grid;
+  gap: 18px;
+}
+
+.school-academic-controls,
+.school-academic-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.school-academic-controls > .field {
+  min-width: min(100%, 140px);
+}
+
+.school-academic-tabs button {
+  min-height: 42px;
+}
+
+.school-academic .school-record-link[aria-pressed="true"] {
+  color: var(--green-deep);
+}
+
+.school-academic .btn-primary:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.school-academic :is(.school-table-scroll, .school-ops-card) {
+  min-width: 0;
+}
+
+.school-enrollment-action {
+  margin-top: 16px;
+}
+
+.school-students-full {
+  grid-column: 1 / -1;
+}

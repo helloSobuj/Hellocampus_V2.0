@@ -17,12 +17,20 @@ import {
   saveSchoolPhoto,
 } from "./detail-photos";
 import {
-  attendanceKey,
+  studentAttendanceKey,
   loadAttendance,
   saveAttendance,
   statuses,
   type Status,
 } from "./attendance-store";
+import {
+  academicStudents,
+  changeAcademic,
+  demoYear,
+  enrollmentStudent,
+  selectedSession,
+  type AcademicChange,
+} from "./academic-data";
 import { AdmissionsView } from "./AdmissionsView";
 import { NoticesView } from "./NoticesView";
 import { PendingAttendance, SchoolTasks } from "./SchoolTasks";
@@ -32,6 +40,7 @@ import {
   StudentTable,
 } from "./StudentRecords";
 import {
+  enrollAdmission,
   getDueFees,
   isAdmissionPending,
   readOperations,
@@ -60,10 +69,8 @@ import { AttendanceView } from "./AttendanceView";
 import { SchoolChart } from "./charts";
 import { schoolLists, stuClsLabel, toBn } from "./lists";
 import {
-  studentsData,
   teachersData,
   paymentsData,
-  studentsSectionData,
   routineData,
   type SchoolStudent,
 } from "./data";
@@ -73,7 +80,6 @@ const pages = {
   students: StudentsView,
   teachers: TeachersView,
   attendance: AttendanceView,
-  classes: ClassesView,
   exams: ExamsView,
   routine: RoutineView,
   library: LibraryView,
@@ -90,6 +96,10 @@ function dhakaDate() {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Dhaka" }).format(
     new Date(),
   );
+}
+function sessionDate(date: string, year: number) {
+  if (!date || date.startsWith(year + "-")) return date;
+  return year === demoYear ? "2026-12-08" : year + "-01-01";
 }
 function scrollToSection(id: string) {
   requestAnimationFrame(() =>
@@ -130,20 +140,40 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
   const [drawer, setDrawer] = useState(false);
   const [unread, setUnread] = useState(true);
   const [notifying, setNotifying] = useState(false);
-  const [students, setStudents] = useState(studentsData);
-  const [teachers, setTeachers] = useState(teachersData);
   const [operations, setOperations] = useState(() => readOperations(school.id));
-  const updateOperations = (
-    update: (current: SchoolOperations) => SchoolOperations,
-  ) => {
+  const mutateOperations = <Issue extends string>(
+    update: (current: SchoolOperations) => SchoolOperations | Issue,
+  ): Issue | "storage" | undefined => {
     try {
       const next = update(readOperations(school.id));
+      if (typeof next === "string") return next;
       saveOperations(school.id, next);
       setOperations(next);
-      return true;
+      return undefined;
     } catch {
-      return false;
+      return "storage";
     }
+  };
+  const { academic } = operations;
+  const teachers = [...operations.addedTeachers, ...teachersData];
+  const session = selectedSession(academic);
+  const students = academicStudents(academic, session.year);
+  const saveAcademic = (change: AcademicChange) => {
+    const issue = mutateOperations((current) => {
+      if (
+        change.kind === "assignment" &&
+        !teachers.some((teacher) => teacherId(teacher) === change.value.teacher)
+      )
+        return "missing";
+      const next = changeAcademic(current.academic, change);
+      return typeof next === "string" ? next : { ...current, academic: next };
+    });
+    if (!issue && (change.kind === "select" || change.kind === "year")) {
+      setFilter("student", "all");
+      changeField("stuSection", "all");
+      changeField("attTakeDate", sessionDate(today, change.year));
+    }
+    return issue;
   };
   const today = dhakaDate();
   const [photos, setPhotos] = useState(() => readSchoolPhotos(school.id));
@@ -155,7 +185,7 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
     teaSearch: "",
     attTakeClass: "9",
     attTakeSection: "A",
-    attTakeDate: "2026-12-08",
+    attTakeDate: sessionDate("2026-12-08", session.year),
   });
   const [savedAttendance, setSavedAttendance] = useState(() =>
     loadAttendance(school.id),
@@ -215,10 +245,19 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
     : "dashboard";
   const detailsOpen = section === "details";
   const customTab = route === "admissions" || route === "notices";
-  const Page = customTab ? null : pages[route];
+  const Page = customTab || route === "classes" ? null : pages[route];
+  const studentsForDetails =
+    route === "students" && detailsOpen && detailId
+      ? [
+          ...academicStudents(academic, demoYear),
+          ...academic.enrollments
+            .filter(({ year }) => year !== demoYear)
+            .map(enrollmentStudent),
+        ]
+      : students;
   const studentForHistory =
     route === "students" && detailsOpen && detailId
-      ? students.find((student) => studentId(student) === detailId)
+      ? studentsForDetails.find((student) => studentId(student) === detailId)
       : undefined;
   const studentHistory =
     studentForHistory && (detailKind === "attendance" || detailKind === "fees")
@@ -229,9 +268,8 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
       students
         .filter(
           (student) =>
-            !savedAttendance[
-              attendanceKey(today, student.cls, student.sec, student.roll)
-            ],
+            today.startsWith(session.year + "-") &&
+            !savedAttendance[studentAttendanceKey(today, student)],
         )
         .map(({ cls, sec }) => [cls + "-" + sec, { cls, sec }]),
     ).values(),
@@ -259,6 +297,13 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
       setSaveFailed(false);
     }
   };
+  const studentClassLabel = (student: SchoolStudent) => {
+    const group = session.classes.find(({ grade }) => grade === student.cls);
+    const section = group?.sections.find(({ code }) => code === student.sec);
+    return group && section
+      ? t(group.name, group.bn) + " · " + t(section.name, section.bn)
+      : stuClsLabel(student, bn);
+  };
   const studentList = students.filter(
     (s) =>
       (filters.student === "all" || filters.student === String(s.cls)) &&
@@ -268,6 +313,7 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
         s.bn,
         stuClsLabel(s, false),
         stuClsLabel(s, true),
+        studentClassLabel(s),
         "Roll " + String(s.roll).padStart(2, "0"),
         "রোল " + toBn(String(s.roll).padStart(2, "0")),
       ]),
@@ -289,15 +335,23 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
   const payments = paymentsData.filter((p) =>
     matches(fields.topSearch, [p.name, p.bn, p.clsEn, p.clsBn, p.method]),
   );
+  const attendanceClass =
+    session.classes.find(
+      (group) => String(group.grade) === fields.attTakeClass,
+    ) ?? session.classes[0];
+  const attendanceSection =
+    attendanceClass?.sections.find(
+      ({ code }) => code === fields.attTakeSection,
+    ) ?? attendanceClass?.sections[0];
   const roster = students
     .filter(
-      (s) =>
-        String(s.cls) === fields.attTakeClass &&
-        s.sec === fields.attTakeSection,
+      (student) =>
+        student.cls === attendanceClass?.grade &&
+        student.sec === attendanceSection?.code,
     )
     .sort((first, second) => first.roll - second.roll);
-  const key = (s: SchoolStudent) =>
-    attendanceKey(fields.attTakeDate, s.cls, s.sec, s.roll);
+  const attendanceDate = sessionDate(fields.attTakeDate, session.year);
+  const key = (s: SchoolStudent) => studentAttendanceKey(attendanceDate, s);
   const statusLabel = {
     present: t("Present", "উপস্থিত"),
     absent: t("Absent", "অনুপস্থিত"),
@@ -311,7 +365,7 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
       " " +
       statusLabel[status],
   );
-  const dateLabel = fields.attTakeDate ? formatDate(fields.attTakeDate) : "";
+  const dateLabel = attendanceDate ? formatDate(attendanceDate) : "";
   const openAttendance = (cls: number, sec: string) => {
     changeField("attTakeClass", String(cls));
     changeField("attTakeSection", sec);
@@ -319,18 +373,21 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
     navigate("attendance");
     scrollToSection("sec-take-attendance");
   };
+  const openStudents = (grade: number, section = "all") => {
+    setFilter("student", String(grade));
+    changeField("stuSection", section);
+    changeField("stuSearch", "");
+    changeField("topSearch", "");
+    navigate("students");
+    scrollToSection("sec-stu-directory");
+  };
   const lists = schoolLists({
     bn,
     teachers: teacherList,
     allStudents: students,
     allTeachers: teachers,
     payments,
-    selectClass: (cls) => {
-      if (route === "classes") navigate("students");
-      setFilter("student", cls);
-      changeField("stuSection", "all");
-      scrollToSection("sec-stu-directory");
-    },
+    selectClass: (cls) => openStudents(Number(cls)),
     selectDepartment: (dept) => {
       setFilter("teacher", dept);
       scrollToSection("sec-tea-directory");
@@ -348,11 +405,12 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
     <p className="demo-empty">{t("No sample records", "নমুনা রেকর্ড নেই")}</p>
   );
   const records = readSchoolDetails({
-    students,
+    students: studentsForDetails,
+    session,
     teachers,
     attendance: savedAttendance,
     school,
-    date: fields.attTakeDate,
+    date: attendanceDate,
     t,
     number,
   });
@@ -382,19 +440,6 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
   );
   const slots: Record<string, ReactNode> = {
     ...lists,
-    classesViewCards: lists.classCards,
-    sectionStrengthBody: studentsSectionData.map((c) => (
-      <tr key={c.cls}>
-        <td>
-          {t("Class", "শ্রেণি")} {number(c.cls)}
-        </td>
-        <td>{number(c.sections)}</td>
-        <td>{number(c.boys)}</td>
-        <td>{number(c.girls)}</td>
-        <td>{number(c.count)}</td>
-        <td>{t(c.teacher, c.teacherBn)}</td>
-      </tr>
-    )),
     routineFullList: lists.routineList,
     routineNowList:
       lists.routineList[routineData.findIndex((item) => item.type === "now")],
@@ -457,6 +502,7 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
     stuList: (
       <StudentTable
         students={studentList}
+        classLabel={studentClassLabel}
         photos={photos}
         navigate={navigate}
       />
@@ -551,44 +597,29 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
     },
     perWeek: () => setPeriod("week"),
     perMonth: () => setPeriod("month"),
-    addStudentBtn: () => {
-      setStudents((current) => [
-        {
-          name: "Nabila Rahman",
-          bn: "নাবিলা রহমান",
-          cls: 6,
-          sec: "A",
-          roll: 32 + current.length - studentsData.length,
-          att: 100,
-          sch: false,
-          bg: "#6B5CA5",
-        },
-        ...current,
-      ]);
-      setFilter("student", "all");
-      changeField("stuSearch", "");
-      changeField("stuSection", "all");
-      changeField("topSearch", "");
-      scrollToSection("sec-stu-directory");
-    },
+    addStudentBtn: () => navigate("admissions/new"),
     addTeacherBtn: () => {
-      setTeachers((current) => [
-        {
-          name: "Faridul Islam",
-          bn: "ফরিদুল ইসলাম",
-          dept: "ms",
-          subject: "Science",
-          subjectBn: "বিজ্ঞান",
-          classes: "Class 8D",
-          classesBn: "৮ম ঘ",
-          periods: 13 + current.length - teachersData.length,
-          att: 100,
-          ct: null,
-          ctBn: null,
-          bg: "#1F6C9F",
-        },
+      const issue = mutateOperations((current) => ({
         ...current,
-      ]);
+        addedTeachers: [
+          {
+            name: "Faridul Islam",
+            bn: "ফরিদুল ইসলাম",
+            dept: "ms",
+            subject: "Science",
+            subjectBn: "বিজ্ঞান",
+            classes: "Class 8D",
+            classesBn: "৮ম ঘ",
+            periods: 13 + current.addedTeachers.length,
+            att: 100,
+            ct: null,
+            ctBn: null,
+            bg: "#1F6C9F",
+          },
+          ...current.addedTeachers,
+        ],
+      }));
+      if (issue) return;
       setFilter("teacher", "all");
       changeField("teaSearch", "");
       changeField("topSearch", "");
@@ -602,7 +633,7 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
       setSaved(false);
     },
     attSaveBtn: () => {
-      if (!roster.length || !fields.attTakeDate) return;
+      if (!roster.length || !attendanceDate) return;
       try {
         saveAttendance(
           school.id,
@@ -623,13 +654,19 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
   };
   const props: LayoutProps = {
     school,
+    session,
     t,
     number,
     actions,
     navigate,
     active: route,
     slots,
-    fields,
+    fields: {
+      ...fields,
+      attTakeDate: attendanceDate,
+      attTakeClass: attendanceClass ? String(attendanceClass.grade) : "",
+      attTakeSection: attendanceSection?.code ?? "",
+    },
     changeField,
     filters,
     setFilter,
@@ -752,33 +789,63 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
               )}
             </header>
           )}
-          {route === "admissions" ? (
+          {route === "classes" ? (
+            <ClassesView
+              academic={academic}
+              students={students}
+              teachers={teachers}
+              teaching={section === "teaching"}
+              save={saveAcademic}
+              navigate={navigate}
+              openStudents={openStudents}
+            />
+          ) : route === "admissions" ? (
             <AdmissionsView
               key={active}
               admissions={operations.admissions}
+              academic={academic}
+              newApplication={section === "new"}
+              enroll={(id, target, roll) =>
+                mutateOperations((current) =>
+                  enrollAdmission(current, id, target, roll),
+                )
+              }
               recordId={detailsOpen ? detailId : undefined}
               pendingOnly={section === "pending"}
               navigate={navigate}
               save={(admission) =>
-                updateOperations((current) => ({
-                  ...current,
-                  admissions: current.admissions.some(
+                !mutateOperations((current) => {
+                  const existing = current.admissions.find(
                     (record) => record.id === admission.id,
+                  );
+                  if (existing?.status === "admitted")
+                    return "already-admitted";
+                  if (
+                    !existing &&
+                    !current.academic.sessions
+                      .find((session) => session.year === admission.year)
+                      ?.classes.some((group) => group.grade === admission.grade)
                   )
-                    ? current.admissions.map((record) =>
-                        record.id === admission.id ? admission : record,
-                      )
-                    : [admission, ...current.admissions],
-                }))
+                    return "missing";
+                  return {
+                    ...current,
+                    admissions: existing
+                      ? current.admissions.map((record) =>
+                          record.id === admission.id ? admission : record,
+                        )
+                      : [admission, ...current.admissions],
+                  };
+                })
               }
             />
           ) : route === "notices" ? (
             <NoticesView
+              session={session}
               notices={operations.notices}
               students={students}
               teachers={teachers}
               save={(notice) =>
-                updateOperations((current) => ({
+                !mutateOperations((current) => ({
                   ...current,
                   notices: [notice, ...current.notices],
                 }))

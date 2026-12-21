@@ -14,14 +14,14 @@ function StudentName({
   student,
   photos,
   navigate,
-  showRosterInfo = false,
+  rosterLabel,
 }: {
   student: SchoolStudent;
   photos: SchoolPhotos;
   navigate: Navigate;
-  showRosterInfo?: boolean;
+  rosterLabel?: string;
 }) {
-  const { t, bn, num } = useLocale();
+  const { t, num } = useLocale();
   const id = studentId(student);
   const name = t(student.name, student.bn);
   return (
@@ -36,9 +36,9 @@ function StudentName({
         onClick={() => navigate("students/details/" + id)}
       >
         {name}
-        {showRosterInfo && (
+        {rosterLabel && (
           <small className="school-roster-mobile">
-            {stuClsLabel(student, bn)} · {t("Roll", "রোল")} {num(student.roll)}
+            {rosterLabel} · {t("Roll", "রোল")} {num(student.roll)}
           </small>
         )}
         {student.sch && <small>{t("Scholarship", "বৃত্তিপ্রাপ্ত")}</small>}
@@ -49,14 +49,16 @@ function StudentName({
 
 export function StudentTable({
   students,
+  classLabel,
   photos,
   navigate,
 }: {
   students: SchoolStudent[];
+  classLabel: (student: SchoolStudent) => string;
   photos: SchoolPhotos;
   navigate: Navigate;
 }) {
-  const { t, num, bn } = useLocale();
+  const { t, num } = useLocale();
   return (
     <SchoolTable
       label={t("Student directory", "শিক্ষার্থী তালিকা")}
@@ -70,14 +72,14 @@ export function StudentTable({
               student={student}
               photos={photos}
               navigate={navigate}
-              showRosterInfo
+              rosterLabel={classLabel(student)}
             />
           ),
         },
         {
           label: t("Class & section", "শ্রেণি ও শাখা"),
           className: "school-column-desktop",
-          render: (student) => stuClsLabel(student, bn),
+          render: classLabel,
         },
         {
           label: t("Roll", "রোল"),
@@ -86,7 +88,7 @@ export function StudentTable({
         },
         {
           label: t("Attendance", "উপস্থিতি"),
-          render: (student) => num(student.att) + "%",
+          render: (student) => (student.id ? "—" : num(student.att) + "%"),
         },
       ]}
       actions={(student) => ({

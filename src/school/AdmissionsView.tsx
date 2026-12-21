@@ -1,23 +1,41 @@
 import { useState, type FormEvent } from "react";
 import { Icon, Modal, Tile, useLocale } from "../shared/ui";
+import {
+  demoYear,
+  selectedSession,
+  type AcademicSession,
+  type AcademicSetup,
+  type Enrollment,
+} from "./academic-data";
 import { SchoolTable } from "./SchoolTable";
 import {
   admissionLabels,
   admissionStatuses,
   admissionTones,
-  grades,
+  isAdmissionPending,
+  type EnrollmentIssue,
   type Admission,
   type AdmissionStatus,
 } from "./school-operations";
 
 export function AdmissionsView({
   admissions,
+  academic,
+  newApplication,
+  enroll,
   recordId,
   pendingOnly,
   navigate,
   save,
 }: {
   admissions: Admission[];
+  academic: AcademicSetup;
+  newApplication: boolean;
+  enroll: (
+    id: string,
+    section: string,
+    roll: number,
+  ) => EnrollmentIssue | undefined;
   recordId?: string;
   pendingOnly: boolean;
   navigate: (route: string) => void;
@@ -26,7 +44,12 @@ export function AdmissionsView({
   const { t, num } = useLocale();
   const [filter, setFilter] = useState(pendingOnly ? "pending" : "all");
   const [query, setQuery] = useState("");
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(newApplication);
+  const session = selectedSession(academic);
+  const closeApplication = () => {
+    if (newApplication) navigate("admissions");
+    else setAdding(false);
+  };
   const open = (admission: Admission) =>
     navigate("admissions/details/" + admission.id);
   const record = admissions.find((admission) => admission.id === recordId);
@@ -34,8 +57,7 @@ export function AdmissionsView({
     (admission) =>
       (filter === "all" ||
         admission.status === filter ||
-        (filter === "pending" &&
-          ["submitted", "review"].includes(admission.status))) &&
+        (filter === "pending" && isAdmissionPending(admission.status))) &&
       (admission.name + " " + admission.guardian + " " + admission.id)
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
@@ -47,6 +69,17 @@ export function AdmissionsView({
         key={record.id}
         record={record}
         save={save}
+        session={academic.sessions.find(
+          (session) => session.year === (record.year ?? demoYear),
+        )}
+        enrollment={academic.enrollments.find(
+          ({ admissionId }) => admissionId === record.id,
+        )}
+        enroll={(section, roll) => enroll(record.id, section, roll)}
+        viewStudent={(enrollment) =>
+          navigate("students/details/enrollment-" + enrollment.admissionId)
+        }
+        openSetup={() => navigate("classes")}
         back={() => navigate("admissions")}
       />
     ) : (
@@ -80,10 +113,26 @@ export function AdmissionsView({
           type="button"
           className="btn-primary"
           onClick={() => setAdding(true)}
+          disabled={session.classes.length === 0}
         >
           <Icon name="plus" /> {t("New application", "নতুন আবেদন")}
         </button>
       </div>
+      {session.classes.length === 0 && (
+        <p className="card-sub">
+          {t(
+            "Add a class for the selected academic year to accept applications.",
+            "নতুন আবেদন নিতে নির্বাচিত শিক্ষাবর্ষে একটি শ্রেণি যোগ করুন।",
+          )}{" "}
+          <button
+            type="button"
+            className="school-record-link"
+            onClick={() => navigate("classes")}
+          >
+            {t("Open academic setup", "একাডেমিক সেটআপ খুলুন")}
+          </button>
+        </p>
+      )}
       <div className="school-ops-fields">
         <label className="field">
           <span className="field-label">
@@ -138,6 +187,10 @@ export function AdmissionsView({
             render: (admission) => num(admission.grade),
           },
           {
+            label: t("Academic year", "শিক্ষাবর্ষ"),
+            render: (admission) => num(admission.year ?? demoYear),
+          },
+          {
             label: t("Guardian", "অভিভাবক"),
             render: (admission) => admission.guardian,
           },
@@ -159,9 +212,10 @@ export function AdmissionsView({
           "এই ফিল্টারে কোনো আবেদন মেলেনি।",
         )}
       />
-      {adding && (
+      {adding && session.classes.length > 0 && (
         <ApplicationForm
-          close={() => setAdding(false)}
+          session={session}
+          close={closeApplication}
           submit={(admission) => {
             if (!save(admission)) return false;
             setAdding(false);
@@ -175,9 +229,11 @@ export function AdmissionsView({
 }
 
 function ApplicationForm({
+  session,
   close,
   submit,
 }: {
+  session: AcademicSession;
   close: () => void;
   submit: (record: Admission) => boolean;
 }) {
@@ -205,6 +261,7 @@ function ApplicationForm({
         guardian,
         phone,
         grade: Number(data.get("grade")),
+        year: session.year,
         status: "submitted",
         birthCertificate: false,
         previousRecord: false,
@@ -225,6 +282,9 @@ function ApplicationForm({
       className="school-ops-modal"
     >
       <form onSubmit={create} className="school-ops-form">
+        <p className="card-sub">
+          {t("Academic year", "শিক্ষাবর্ষ")} {num(session.year)}
+        </p>
         <div className="school-ops-fields">
           <label className="field">
             <span className="field-label">
@@ -237,9 +297,9 @@ function ApplicationForm({
               {t("Class applying for", "আবেদনের শ্রেণি")}
             </span>
             <select className="input" name="grade">
-              {grades.map((grade) => (
-                <option key={grade} value={grade}>
-                  {num(grade)}
+              {session.classes.map((group) => (
+                <option key={group.grade} value={group.grade}>
+                  {t(group.name, group.bn)}
                 </option>
               ))}
             </select>
@@ -281,13 +341,25 @@ function AdmissionDetail({
   record,
   back,
   save,
+  session,
+  enrollment,
+  enroll,
+  viewStudent,
+  openSetup,
 }: {
   record: Admission;
   back: () => void;
   save: (record: Admission) => boolean;
+  session?: AcademicSession;
+  enrollment?: Enrollment;
+  enroll: (section: string, roll: number) => EnrollmentIssue | undefined;
+  viewStudent: (enrollment: Enrollment) => void;
+  openSetup: () => void;
 }) {
   const { t, num } = useLocale();
   const [draft, setDraft] = useState(record);
+  const [enrolling, setEnrolling] = useState(false);
+  const group = session?.classes.find(({ grade }) => grade === record.grade);
   const [feedback, setFeedback] = useState<"saved" | "error">();
   const update = (patch: Partial<Admission>) => {
     setDraft((previous) => ({ ...previous, ...patch }));
@@ -297,7 +369,7 @@ function AdmissionDetail({
   const validDecision = draft.status !== "selected" || documentsVerified;
   const startReview = record.status === "submitted";
   const decisionStates = admissionStatuses.filter(
-    (status) => status !== "submitted",
+    (status) => status !== "submitted" && status !== "admitted",
   );
   return (
     <section className="card school-detail-page">
@@ -309,7 +381,8 @@ function AdmissionDetail({
         <div>
           <h1>{record.name}</h1>
           <p>
-            {record.id} · {t("Class", "শ্রেণি")} {num(record.grade)}
+            {record.id} · {num(record.year ?? demoYear)} ·{" "}
+            {group ? t(group.name, group.bn) : num(record.grade)}
           </p>
         </div>
         <span className={"chip " + admissionTones[record.status]}>
@@ -326,7 +399,35 @@ function AdmissionDetail({
           <dd>{record.phone}</dd>
         </div>
       </dl>
-      {startReview ? (
+      {enrollment ? (
+        <>
+          <dl className="school-detail-fields">
+            <div>
+              <dt>{t("Section", "শাখা")}</dt>
+              <dd>{enrollment.section}</dd>
+            </div>
+            <div>
+              <dt>{t("Roll", "রোল")}</dt>
+              <dd>{num(enrollment.roll)}</dd>
+            </div>
+          </dl>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => viewStudent(enrollment)}
+          >
+            <Icon name="student" />{" "}
+            {t("View student profile", "শিক্ষার্থীর প্রোফাইল দেখুন")}
+          </button>
+        </>
+      ) : record.status === "admitted" ? (
+        <p className="card-sub">
+          {t(
+            "The enrollment record is unavailable.",
+            "ভর্তির রেকর্ডটি পাওয়া যাচ্ছে না।",
+          )}
+        </p>
+      ) : startReview ? (
         <button
           type="button"
           className="btn-primary"
@@ -422,6 +523,51 @@ function AdmissionDetail({
           </div>
         </form>
       )}
+      {record.status === "selected" &&
+        record.birthCertificate &&
+        record.previousRecord &&
+        !enrollment && (
+          <div className="school-enrollment-action">
+            {group?.sections.length ? (
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => setEnrolling(true)}
+              >
+                <Icon name="student" />{" "}
+                {t("Enroll student", "শিক্ষার্থী ভর্তি করুন")}
+              </button>
+            ) : (
+              <p className="card-sub">
+                {t(
+                  "Add a section to this class before enrolling.",
+                  "ভর্তির আগে এই শ্রেণিতে একটি শাখা যোগ করুন।",
+                )}{" "}
+                <button
+                  className="school-record-link"
+                  type="button"
+                  onClick={openSetup}
+                >
+                  {t("Open academic setup", "একাডেমিক সেটআপ খুলুন")}
+                </button>
+              </p>
+            )}
+          </div>
+        )}
+      {enrolling && group && !enrollment && (
+        <EnrollmentForm
+          group={group}
+          close={() => setEnrolling(false)}
+          enroll={(section, roll) => {
+            const issue = enroll(section, roll);
+            if (!issue) {
+              setEnrolling(false);
+              setFeedback(undefined);
+            }
+            return issue;
+          }}
+        />
+      )}
       {feedback && (
         <p
           className="school-ops-feedback"
@@ -439,5 +585,99 @@ function AdmissionDetail({
         </p>
       )}
     </section>
+  );
+}
+
+function EnrollmentForm({
+  group,
+  close,
+  enroll,
+}: {
+  group: AcademicSession["classes"][number];
+  close: () => void;
+  enroll: (section: string, roll: number) => EnrollmentIssue | undefined;
+}) {
+  const { t } = useLocale();
+  const [issue, setIssue] = useState<EnrollmentIssue>();
+  const messages: Record<EnrollmentIssue, [string, string]> = {
+    "already-enrolled": [
+      "This application already has an enrollment.",
+      "এই আবেদন থেকে আগেই ভর্তি সম্পন্ন হয়েছে।",
+    ],
+    "not-selected": [
+      "This application must be selected and verified first.",
+      "আবেদনটি আগে যাচাই করে নির্বাচিত করুন।",
+    ],
+    "invalid-section": [
+      "Choose a section from this class.",
+      "এই শ্রেণির একটি শাখা বাছুন।",
+    ],
+    "invalid-roll": [
+      "Enter a roll from 1 to 9999.",
+      "১ থেকে ৯৯৯৯-এর মধ্যে রোল দিন।",
+    ],
+    "duplicate-roll": [
+      "This roll is already in use in this section.",
+      "এই শাখায় রোলটি আগে থেকেই ব্যবহৃত হচ্ছে।",
+    ],
+    storage: [
+      "Could not save the enrollment on this device.",
+      "এই ডিভাইসে ভর্তি সংরক্ষণ করা যায়নি।",
+    ],
+  };
+
+  return (
+    <Modal
+      title={t("Enroll student", "শিক্ষার্থী ভর্তি করুন")}
+      close={close}
+      className="school-ops-modal"
+    >
+      <form
+        className="school-ops-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          setIssue(
+            enroll(String(data.get("section")), Number(data.get("roll"))),
+          );
+        }}
+      >
+        <div className="school-ops-fields">
+          <label className="field">
+            <span className="field-label">{t("Section", "শাখা")}</span>
+            <select className="input" name="section" required defaultValue="">
+              <option value="" disabled>
+                {t("Select section", "শাখা বাছুন")}
+              </option>
+              {group.sections.map((row) => (
+                <option key={row.code} value={row.code}>
+                  {t(row.name, row.bn)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span className="field-label">{t("Roll", "রোল")}</span>
+            <input
+              className="input"
+              name="roll"
+              type="number"
+              min={1}
+              max={9999}
+              required
+            />
+          </label>
+        </div>
+        {issue && <p role="alert">{t(...messages[issue])}</p>}
+        <div className="school-ops-buttons">
+          <button type="button" className="school-quick-action" onClick={close}>
+            {t("Cancel", "বাতিল")}
+          </button>
+          <button type="submit" className="btn-primary">
+            {t("Confirm enrollment", "ভর্তি নিশ্চিত করুন")}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }

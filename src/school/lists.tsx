@@ -35,7 +35,12 @@ export const stuClsLabel = (
   bn: boolean,
 ) =>
   bn
-    ? bnCls[student.cls] + (student.sec ? " " + bnSec[student.sec] : " শ্রেণি")
+    ? (bnCls[student.cls] ?? "শ্রেণি " + toBn(student.cls)) +
+      (student.sec
+        ? " " + (bnSec[student.sec] ?? student.sec)
+        : bnCls[student.cls]
+          ? " শ্রেণি"
+          : "")
     : "Class " + student.cls + student.sec;
 const attSecLabel = stuClsLabel;
 const perfLabel = (row: { label: string }, bn: boolean) =>

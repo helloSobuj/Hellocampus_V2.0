@@ -5,11 +5,11 @@ import {
   eventsData,
   paymentsData,
   routineData,
-  studentsSectionData,
   type SchoolStudent,
   type SchoolTeacher,
 } from "./data";
-import { attendanceKey, type Status } from "./attendance-store";
+import { studentAttendanceKey, type Status } from "./attendance-store";
+import { demoYear, type AcademicSession } from "./academic-data";
 import type { SchoolIdentity } from "./SchoolOverview";
 
 export const schoolTabs = {
@@ -41,7 +41,7 @@ export type DetailRecord = {
 };
 
 export function studentId(student: SchoolStudent) {
-  return `${student.cls}-${student.sec}-${student.roll}`;
+  return student.id ?? `${student.cls}-${student.sec}-${student.roll}`;
 }
 
 export function teacherId(teacher: SchoolTeacher) {
@@ -50,6 +50,7 @@ export function teacherId(teacher: SchoolTeacher) {
 
 export function readSchoolDetails({
   students,
+  session,
   teachers,
   attendance,
   school,
@@ -58,6 +59,7 @@ export function readSchoolDetails({
   number,
 }: {
   students: SchoolStudent[];
+  session: AcademicSession;
   teachers: SchoolTeacher[];
   attendance: Record<string, Status>;
   school: SchoolIdentity;
@@ -65,11 +67,25 @@ export function readSchoolDetails({
   t: (en: string, bn: string) => string;
   number: (value: string | number) => string;
 }): Record<SchoolTab, DetailRecord[]> {
-  const classTitle = (cls: number, section = "") =>
-    t(
-      "Class " + cls + section,
-      bnCls[cls] + (section ? " " + bnSec[section] : " শ্রেণি"),
+  const classTitle = (cls: number, section = "", year = session.year) => {
+    const group =
+      year === session.year
+        ? session.classes.find(({ grade }) => grade === cls)
+        : undefined;
+    const sectionRecord = group?.sections.find(({ code }) => code === section);
+    const fallbackName = t(
+      "Class " + cls,
+      bnCls[cls] ? bnCls[cls] + " শ্রেণি" : "শ্রেণি " + number(cls),
     );
+    const className = group ? t(group.name, group.bn) : fallbackName;
+    return section
+      ? className +
+          " · " +
+          (sectionRecord
+            ? t(sectionRecord.name, sectionRecord.bn)
+            : t(section, bnSec[section] ?? section))
+      : className;
+  };
   const missing = t("Not recorded", "রেকর্ড নেই");
   const roll = t("Roll", "রোল");
   const attend = t("Attendance", "হাজিরা");
@@ -93,7 +109,7 @@ export function readSchoolDetails({
         summary: t("School overview", "স্কুলের সারসংক্ষেপ"),
         related: "settings/details/school-profile",
         fields: [
-          [t("Academic session", "শিক্ষাবর্ষ"), number(2026)],
+          [t("Academic session", "শিক্ষাবর্ষ"), number(session.year)],
           [
             t("Sample directory students", "নমুনা তালিকার শিক্ষার্থী"),
             number(students.length),
@@ -102,7 +118,7 @@ export function readSchoolDetails({
             t("Sample directory teachers", "নমুনা তালিকার শিক্ষক"),
             number(teachers.length),
           ],
-          [t("Classes", "শ্রেণি"), number(studentsSectionData.length)],
+          [t("Classes", "শ্রেণি"), number(session.classes.length)],
         ],
       },
       ...eventsData.map<DetailRecord>((event) => ({
@@ -120,24 +136,38 @@ export function readSchoolDetails({
     ],
     students: students.map((student) => {
       const id = studentId(student);
-      const status =
-        attendance[attendanceKey(date, student.cls, student.sec, student.roll)];
+      const status = attendance[studentAttendanceKey(date, student)];
       return {
         id,
         title: t(student.name, student.bn),
         photoKey: "student-" + id,
         summary:
-          classTitle(student.cls, student.sec) +
+          classTitle(student.cls, student.sec, student.year ?? demoYear) +
           " · " +
           roll +
           " " +
           number(student.roll),
         fields: [
-          [classLabel, classTitle(student.cls, student.sec)],
+          [
+            classLabel,
+            classTitle(student.cls, student.sec, student.year ?? demoYear),
+          ],
           [roll, number(student.roll)],
+          [t("Academic year", "শিক্ষাবর্ষ"), number(student.year ?? demoYear)],
+          ...(student.guardian
+            ? [[t("Guardian", "অভিভাবক"), student.guardian] as [string, string]]
+            : []),
+          ...(student.guardianPhone
+            ? [
+                [
+                  t("Guardian phone", "অভিভাবকের ফোন"),
+                  student.guardianPhone,
+                ] as [string, string],
+              ]
+            : []),
           [
             t("Recorded attendance rate", "উপস্থিতির হার"),
-            number(student.att) + "%",
+            student.id ? missing : number(student.att) + "%",
           ],
           [attend + " · " + number(date), status ? statuses[status] : missing],
           [
@@ -145,11 +175,17 @@ export function readSchoolDetails({
             student.sch ? t("Yes", "হ্যাঁ") : t("No", "না"),
           ],
         ],
-        related: "classes/details/" + student.cls,
+        related:
+          (student.year ?? demoYear) === session.year
+            ? "classes/details/" + student.cls
+            : undefined,
       };
     }),
     teachers: teachers.map((teacher) => {
       const id = teacherId(teacher);
+      const assignments = session.assignments.filter(
+        (assignment) => assignment.teacher === id,
+      );
       return {
         id,
         title: t(teacher.name, teacher.bn),
@@ -161,6 +197,17 @@ export function readSchoolDetails({
             t("Assigned classes", "নির্ধারিত শ্রেণি"),
             t(teacher.classes, teacher.classesBn),
           ],
+          ...assignments.map((assignment): [string, string] => {
+            const subject = session.subjects.find(
+              ({ code }) => code === assignment.subject,
+            );
+            return [
+              t("Subject assignment", "বিষয় বরাদ্দ"),
+              classTitle(assignment.grade, assignment.section) +
+                " · " +
+                (subject ? t(subject.name, subject.bn) : assignment.subject),
+            ];
+          }),
           [t("Weekly periods", "সাপ্তাহিক পিরিয়ড"), number(teacher.periods)],
           [attend, number(teacher.att) + "%"],
           [
@@ -175,10 +222,7 @@ export function readSchoolDetails({
         (student) => student.cls === section.cls && student.sec === section.sec,
       );
       const saved = roster.flatMap((student) => {
-        const status =
-          attendance[
-            attendanceKey(date, student.cls, student.sec, student.roll)
-          ];
+        const status = attendance[studentAttendanceKey(date, student)];
         return status
           ? [
               [t(student.name, student.bn), statuses[status]] as [
@@ -212,18 +256,32 @@ export function readSchoolDetails({
         related: "classes/details/" + section.cls,
       };
     }),
-    classes: studentsSectionData.map((entry) => ({
-      id: String(entry.cls),
-      title: classTitle(entry.cls),
-      summary: number(entry.sections) + " " + t("sections", "টি শাখা"),
+    classes: session.classes.map((entry) => ({
+      id: String(entry.grade),
+      title: t(entry.name, entry.bn),
+      summary: number(entry.sections.length) + " " + t("sections", "টি শাখা"),
       fields: [
-        [t("Students", "শিক্ষার্থী"), number(entry.count)],
-        [t("Boys", "ছাত্র"), number(entry.boys)],
-        [t("Girls", "ছাত্রী"), number(entry.girls)],
-        [t("Class teacher", "শ্রেণি শিক্ষক"), t(entry.teacher, entry.teacherBn)],
-        [attend, number(entry.pct) + "%"],
+        [t("Academic year", "শিক্ষাবর্ষ"), number(session.year)],
+        [
+          t("Students in directory", "তালিকায় শিক্ষার্থী"),
+          number(
+            students.filter((student) => student.cls === entry.grade).length,
+          ),
+        ],
+        ...entry.sections.map((section): [string, string] => [
+          t(section.name, section.bn),
+          number(
+            students.filter(
+              (student) =>
+                student.cls === entry.grade && student.sec === section.code,
+            ).length,
+          ) +
+            " " +
+            t("students", "জন শিক্ষার্থী") +
+            (section.room ? " · " + section.room : ""),
+        ]),
       ],
-      related: "students/details",
+      related: "classes",
     })),
     exams: [
       {
