@@ -1,3 +1,4 @@
+import { weekdays, type Routine } from "./routine-data";
 import {
   attendanceSectionData,
   bnCls,
@@ -7,6 +8,7 @@ import {
   routineData,
   type SchoolStudent,
   type SchoolTeacher,
+  teacherId,
 } from "./data";
 import { studentAttendanceKey, type Status } from "./attendance-store";
 import { demoYear, type AcademicSession } from "./academic-data";
@@ -44,13 +46,12 @@ export function studentId(student: SchoolStudent) {
   return student.id ?? `${student.cls}-${student.sec}-${student.roll}`;
 }
 
-export function teacherId(teacher: SchoolTeacher) {
-  return `${teacher.name.replace(/[^a-z\d]+/gi, "-").toLowerCase()}-${teacher.periods}`;
-}
+export { teacherId };
 
 export function readSchoolDetails({
   students,
   session,
+  routine,
   teachers,
   attendance,
   school,
@@ -60,6 +61,7 @@ export function readSchoolDetails({
 }: {
   students: SchoolStudent[];
   session: AcademicSession;
+  routine: Routine;
   teachers: SchoolTeacher[];
   attendance: Record<string, Status>;
   school: SchoolIdentity;
@@ -299,18 +301,45 @@ export function readSchoolDetails({
         related: "reports/details/attendance",
       },
     ],
-    routine: routineData.map((period) => ({
-      id: period.t1.replace(":", ""),
-      title: t(period.en, period.bn),
-      summary: number(period.t1) + " " + period.t2,
-      fields: [
-        [t("Start time", "শুরুর সময়"), number(period.t1) + " " + period.t2],
-        [
-          t("Period information", "পিরিয়ডের তথ্য"),
-          t(period.metaEn, period.metaBn),
-        ],
-      ],
-    })),
+    routine: routine.draftRevision
+      ? routine.draft.map((slot) => {
+          const subject = session.subjects.find(
+            ({ code }) => code === slot.subject,
+          );
+          const teacher = teachers.find(
+            (entry) => teacherId(entry) === slot.teacher,
+          );
+          return {
+            id: slot.id,
+            title: subject ? t(subject.name, subject.bn) : slot.subject,
+            summary: classTitle(slot.grade, slot.section),
+            fields: [
+              [t("Day", "দিন"), t(...weekdays[slot.day])],
+              [t("Period", "পিরিয়ড"), number(slot.period)],
+              [t("Time", "সময়"), number(slot.start + "–" + slot.end)],
+              [
+                t("Teacher", "শিক্ষক"),
+                teacher ? t(teacher.name, teacher.bn) : missing,
+              ],
+              [t("Room", "কক্ষ"), slot.room],
+            ],
+            related: "routine",
+          };
+        })
+      : session.year === demoYear
+        ? routineData.map((period) => ({
+            id: period.t1.replace(":", ""),
+            title: t(period.en, period.bn),
+            summary: number(period.t1) + " " + period.t2,
+            fields: [
+              [t("Start time", "শুরুর সময়"), number(period.t1) + " " + period.t2],
+              [
+                t("Period information", "পিরিয়ডের তথ্য"),
+                t(period.metaEn, period.metaBn),
+              ],
+            ],
+          }))
+        : [],
     library: [
       {
         id: "math-handbook",

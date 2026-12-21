@@ -3,6 +3,13 @@ import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { Shell } from "../shared/Shell";
 import { Heading, Icon, Modal, Tile, useLocale } from "../shared/ui";
 import { brandForeground, type SchoolIdentity } from "../school/SchoolOverview";
+import { demoYear } from "../school/academic-data";
+import { RoutineAgenda } from "../school/RoutineAgenda";
+import {
+  weekdays as routineDays,
+  type Routine as SchoolRoutine,
+} from "../school/routine-data";
+import { useRoutines } from "../school/use-routines";
 import { ClassLabel, TeacherAttendance, TeacherMarks } from "./ClassWork";
 import {
   assignments,
@@ -17,6 +24,8 @@ import {
 import "../shared/base.css";
 import "../style.css";
 import "./teacher.css";
+
+const demoTeacherId = "abdul-karim-20";
 
 const pages = {
   dashboard: ["Teacher overview", "শিক্ষক ড্যাশবোর্ড", "squares-four"],
@@ -35,21 +44,43 @@ function pageFromUrl(): Page {
 }
 
 function Routine({
+  routines,
   today = false,
   open,
 }: {
+  routines: Record<string, SchoolRoutine>;
   today?: boolean;
   open?: () => void;
 }) {
   const { t, bn, num } = useLocale();
-  const [day, setDay] = useState(2);
-  const weekdays = [
-    t("Sunday", "রবিবার"),
-    t("Monday", "সোমবার"),
-    t("Tuesday", "মঙ্গলবার"),
-    t("Wednesday", "বুধবার"),
-    t("Thursday", "বৃহস্পতিবার"),
-  ];
+  const [day, setDay] = useState(-1);
+  const [year, setYear] = useState(demoYear);
+  const [teacher, setTeacher] = useState(demoTeacherId);
+  const publication = routines[year]?.published;
+  const publishedYears = Object.entries(routines)
+    .filter(([, routine]) => routine.published)
+    .map(([year]) => Number(year));
+  const years = [...new Set([demoYear, ...publishedYears])].sort(
+    (a, b) => b - a,
+  );
+  const teacherChoices = new Map<string, [string, string]>([
+    [demoTeacherId, ["Abdul Karim", "আবদুল করিম"]],
+  ]);
+  publication?.slots.forEach(({ slot, labels }) =>
+    teacherChoices.set(slot.teacher, labels.teacher),
+  );
+  const selectedTeacher = teacherChoices.has(teacher) ? teacher : demoTeacherId;
+  const todayDate = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Dhaka",
+  }).format(new Date());
+  const todayDay = new Date(todayDate + "T00:00:00Z").getUTCDay();
+  const rows =
+    publication?.slots.filter(
+      ({ slot }) =>
+        slot.teacher === (today ? demoTeacherId : selectedTeacher) &&
+        (today ? slot.day === todayDay : day === -1 || slot.day === day),
+    ) ?? [];
+  const dayOptions = publication ? routineDays : routineDays.slice(0, 5);
   return (
     <section className="card">
       <Heading
@@ -68,56 +99,100 @@ function Routine({
       </Heading>
       {today ? (
         <p className="teacher-count">
-          {weekdays[2]} · {formatDate(demoDate, bn)}
+          {t(...routineDays[publication ? todayDay : 2])} ·{" "}
+          {formatDate(publication ? todayDate : demoDate, bn)}
         </p>
       ) : (
-        <label className="teacher-select">
-          {t("Day", "দিন")}
-          <select
-            className="input"
-            value={day}
-            onChange={(event) => setDay(Number(event.target.value))}
-          >
-            {weekdays.map((label, index) => (
-              <option key={label} value={index}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="routine-toolbar">
+          <label className="teacher-select">
+            {t("Academic year", "শিক্ষাবর্ষ")}
+            <select
+              className="input"
+              value={year}
+              onChange={(event) => {
+                setYear(Number(event.target.value));
+                setDay(-1);
+              }}
+            >
+              {years.map((value) => (
+                <option value={value} key={value}>
+                  {num(value)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {publication && (
+            <label className="teacher-select">
+              {t("Preview teacher", "শিক্ষক ডেমো বাছুন")}
+              <select
+                className="input"
+                value={selectedTeacher}
+                onChange={(event) => setTeacher(event.target.value)}
+              >
+                {[...teacherChoices].map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {t(...label)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label className="teacher-select">
+            {t("Day", "দিন")}
+            <select
+              className="input"
+              value={day}
+              onChange={(event) => setDay(Number(event.target.value))}
+            >
+              <option value={-1}>{t("All days", "সব দিন")}</option>
+              {dayOptions.map((label, index) => (
+                <option key={index} value={index}>
+                  {t(...label)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       )}
-      <ul className="teacher-records">
-        {lessons
-          .filter((lesson) => lesson.day === day)
-          .map((lesson) => {
-            const group = assignments.find(
-              (assignment) => assignment.id === lesson.group,
-            )!;
-            return (
-              <li key={lesson.time}>
-                <span>
-                  <b>
-                    {t("Mathematics", "গণিত")} ·{" "}
-                    <ClassLabel assignment={group} />
-                  </b>
-                  <small>
-                    {t("Room", "কক্ষ")} {num(Number(group.room))}
-                  </small>
-                </span>
-                <time>
-                  {lesson.time
-                    .split(":")
-                    .map((part) =>
-                      Number(part).toLocaleString(bn ? "bn-BD" : "en", {
-                        minimumIntegerDigits: 2,
-                      }),
-                    )
-                    .join(":")}
-                </time>
-              </li>
-            );
-          })}
-      </ul>
+      {publication ? (
+        <RoutineAgenda rows={rows} />
+      ) : (
+        <ul className="teacher-records">
+          {lessons
+            .filter((lesson) =>
+              today ? lesson.day === 2 : day === -1 || lesson.day === day,
+            )
+            .map((lesson) => {
+              const group = assignments.find(
+                (assignment) => assignment.id === lesson.group,
+              )!;
+              return (
+                <li key={lesson.day + "-" + lesson.time}>
+                  <span>
+                    <b>
+                      {t("Mathematics", "গণিত")} ·{" "}
+                      <ClassLabel assignment={group} />
+                    </b>
+                    <small>
+                      {t(...routineDays[lesson.day])} · {t("Room", "কক্ষ")}{" "}
+                      {num(Number(group.room))}
+                    </small>
+                  </span>
+                  <time>
+                    {lesson.time
+                      .split(":")
+                      .map((part) =>
+                        Number(part).toLocaleString(bn ? "bn-BD" : "en", {
+                          minimumIntegerDigits: 2,
+                        }),
+                      )
+                      .join(":")}
+                  </time>
+                </li>
+              );
+            })}
+        </ul>
+      )}
     </section>
   );
 }
@@ -345,6 +420,7 @@ export default function TeacherPortal({ school }: { school: SchoolIdentity }) {
   const [query, setQuery] = useState("");
   const [unread, setUnread] = useState(true);
   const [records, setRecords] = useState(() => readTeacherRecords(school.id));
+  const [routines] = useRoutines(school.id);
   const teacherName = t("Abdul Karim", "আবদুল করিম");
   const role = t("Teacher", "শিক্ষক");
   const adminUrl = school.preview
@@ -471,7 +547,11 @@ export default function TeacherPortal({ school }: { school: SchoolIdentity }) {
               ))}
             </div>
             <div className="teacher-grid">
-              <Routine today open={() => navigate("routine")} />
+              <Routine
+                routines={routines}
+                today
+                open={() => navigate("routine")}
+              />
               <Notices />
             </div>
             <nav
@@ -497,7 +577,7 @@ export default function TeacherPortal({ school }: { school: SchoolIdentity }) {
             </nav>
           </>
         )}
-        {page === "routine" && <Routine />}
+        {page === "routine" && <Routine routines={routines} />}
         {page === "attendance" && <TeacherAttendance schoolId={school.id} />}
         {page === "homework" && (
           <HomeworkView

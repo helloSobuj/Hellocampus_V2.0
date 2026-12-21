@@ -86,7 +86,11 @@ export function SchoolEntry() {
       }
     >
       {learnerRole ? (
-        <LearnerPortal school={identity} role={learnerRole} />
+        <LearnerPortal
+          school={identity}
+          role={learnerRole}
+          previewStudentId={params.get("student") ?? undefined}
+        />
       ) : (
         <TeacherPortal school={identity} />
       )}

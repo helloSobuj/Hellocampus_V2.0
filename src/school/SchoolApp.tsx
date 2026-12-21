@@ -52,6 +52,15 @@ import { SchoolOverview, type SchoolIdentity } from "./SchoolOverview";
 import { ClassesView } from "./ClassesView";
 import { ExamsView } from "./ExamsView";
 import { RoutineView } from "./RoutineView";
+import { RoutineAgenda } from "./RoutineAgenda";
+import {
+  changeRoutine,
+  emptyRoutine,
+  readRoutines,
+  writeRoutines,
+  type RoutineChange,
+} from "./routine-data";
+import { useRoutines } from "./use-routines";
 import { LibraryView } from "./LibraryView";
 import { FeesView } from "./FeesView";
 import { PayrollView } from "./PayrollView";
@@ -68,12 +77,7 @@ import { TeachersView } from "./TeachersView";
 import { AttendanceView } from "./AttendanceView";
 import { SchoolChart } from "./charts";
 import { schoolLists, stuClsLabel, toBn } from "./lists";
-import {
-  teachersData,
-  paymentsData,
-  routineData,
-  type SchoolStudent,
-} from "./data";
+import { teachersData, paymentsData, type SchoolStudent } from "./data";
 
 const pages = {
   dashboard: DashboardView,
@@ -81,7 +85,6 @@ const pages = {
   teachers: TeachersView,
   attendance: AttendanceView,
   exams: ExamsView,
-  routine: RoutineView,
   library: LibraryView,
   fees: FeesView,
   payroll: PayrollView,
@@ -141,6 +144,7 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
   const [unread, setUnread] = useState(true);
   const [notifying, setNotifying] = useState(false);
   const [operations, setOperations] = useState(() => readOperations(school.id));
+  const [routines, setRoutines] = useRoutines(school.id);
   const mutateOperations = <Issue extends string>(
     update: (current: SchoolOperations) => SchoolOperations | Issue,
   ): Issue | "storage" | undefined => {
@@ -157,6 +161,35 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
   const { academic } = operations;
   const teachers = [...operations.addedTeachers, ...teachersData];
   const session = selectedSession(academic);
+  const routine = routines[session.year] ?? emptyRoutine;
+  const saveRoutine = (change: RoutineChange, revision: number) => {
+    try {
+      const current = readRoutines(school.id);
+      const latest = readOperations(school.id);
+      const currentSession = latest.academic.sessions.find(
+        ({ year }) => year === session.year,
+      );
+      if (!currentSession) return "stale" as const;
+      const next = changeRoutine(
+        current[session.year] ?? emptyRoutine,
+        revision,
+        change,
+        currentSession,
+        [...latest.addedTeachers, ...teachersData],
+      );
+      if (typeof next === "string") {
+        setRoutines(current);
+        setOperations(latest);
+        return next;
+      }
+      const updated = { ...current, [session.year]: next };
+      writeRoutines(school.id, updated);
+      setRoutines(updated);
+      return undefined;
+    } catch {
+      return "storage" as const;
+    }
+  };
   const students = academicStudents(academic, session.year);
   const saveAcademic = (change: AcademicChange) => {
     const issue = mutateOperations((current) => {
@@ -245,7 +278,10 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
     : "dashboard";
   const detailsOpen = section === "details";
   const customTab = route === "admissions" || route === "notices";
-  const Page = customTab || route === "classes" ? null : pages[route];
+  const Page =
+    customTab || route === "classes" || route === "routine"
+      ? null
+      : pages[route];
   const studentsForDetails =
     route === "students" && detailsOpen && detailId
       ? [
@@ -407,6 +443,7 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
   const records = readSchoolDetails({
     students: studentsForDetails,
     session,
+    routine,
     teachers,
     attendance: savedAttendance,
     school,
@@ -440,10 +477,32 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
   );
   const slots: Record<string, ReactNode> = {
     ...lists,
-    routineFullList: lists.routineList,
-    routineNowList:
-      lists.routineList[routineData.findIndex((item) => item.type === "now")],
-    routineWeekBody: blankRow(7),
+    routineDate:
+      routine.published || routine.draftRevision || session.year !== demoYear
+        ? formatDate(today)
+        : t("Sunday · 08 Dec", "রবিবার · ০৮ ডিসে"),
+    routineLive: !routine.published &&
+      !routine.draftRevision &&
+      session.year === demoYear && (
+        <span className="chip green">
+          <span className="live-dot" /> {t("LIVE", "চলছে")}
+        </span>
+      ),
+    routineList:
+      routine.published ||
+      routine.draftRevision ||
+      session.year !== demoYear ? (
+        <RoutineAgenda
+          rows={
+            routine.published?.slots.filter(
+              ({ slot }) =>
+                slot.day === new Date(today + "T00:00:00Z").getUTCDay(),
+            ) ?? []
+          }
+        />
+      ) : (
+        lists.routineList
+      ),
     feesPayList: lists.payList,
     feesMixChart: <SchoolChart kind="fee" size={152} />,
     feesTrendChart: empty,
@@ -721,6 +780,26 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
                     : t("View fees", "ফি দেখুন")}
                 </button>
               ))}
+            {studentForHistory?.id &&
+              (["student", "guardian"] as const).map((role) => {
+                const query = new URLSearchParams({
+                  role,
+                  student: studentId(studentForHistory),
+                });
+                if (school.preview) query.set("school", school.id);
+                return (
+                  <a
+                    key={role}
+                    className="school-quick-action"
+                    href={"/school.html?" + query + "#routine"}
+                  >
+                    <Icon name="calendar-blank" />
+                    {role === "student"
+                      ? t("Student routine demo", "শিক্ষার্থীর রুটিন ডেমো")
+                      : t("Guardian routine demo", "অভিভাবকের রুটিন ডেমো")}
+                  </a>
+                );
+              })}
           </SchoolRecordDetail>
         ) : (
           <SchoolDetailDirectory
@@ -777,7 +856,7 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
           ) : (
             <header className="school-tab-header">
               <h1>{t(schoolTabs[route][0], schoolTabs[route][1])}</h1>
-              {!customTab && !section && (
+              {!customTab && route !== "routine" && !section && (
                 <button
                   type="button"
                   className="school-quick-action"
@@ -789,7 +868,17 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
               )}
             </header>
           )}
-          {route === "classes" ? (
+          {route === "routine" ? (
+            <RoutineView
+              key={session.year}
+              session={session}
+              routine={routine}
+              teachers={teachers}
+              save={saveRoutine}
+              openAcademic={() => navigate("classes/teaching")}
+              openDetails={() => navigate("routine/details")}
+            />
+          ) : route === "classes" ? (
             <ClassesView
               academic={academic}
               students={students}

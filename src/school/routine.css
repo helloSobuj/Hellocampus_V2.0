@@ -1,0 +1,84 @@
+.routine-workspace .school-ops-heading > .school-ops-buttons {
+  justify-content: flex-start;
+}
+
+.routine-toolbar {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-block: 14px;
+}
+
+.routine-toolbar > label {
+  min-width: min(100%, 130px);
+}
+
+.routine-note,
+.routine-empty {
+  color: var(--ink-2);
+  margin-block: 10px;
+}
+
+.routine-workspace :is(button:disabled, .school-quick-action:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.routine-conflicts {
+  color: var(--rose-ink);
+}
+
+.routine-status {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 110px;
+}
+
+.routine-agenda {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.routine-agenda li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px 14px;
+  align-items: flex-start;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.routine-agenda li:last-child {
+  border-bottom: 0;
+}
+
+.routine-agenda li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.routine-agenda li > div:last-child {
+  text-align: end;
+}
+
+.routine-agenda small {
+  display: block;
+  color: var(--ink-2);
+}
+
+@media (max-width: 640px) {
+  .routine-toolbar {
+    align-items: stretch;
+  }
+
+  .routine-toolbar label {
+    flex: 1;
+  }
+
+  .routine-toolbar nav {
+    flex-basis: 100%;
+  }
+}

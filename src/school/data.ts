@@ -867,3 +867,7 @@ export type SchoolStudent = (typeof studentsData)[number] & {
 };
 export type SchoolTeacher = (typeof teachersData)[number];
 export type Payment = (typeof paymentsData)[number];
+
+export function teacherId(teacher: SchoolTeacher) {
+  return `${teacher.name.replace(/[^a-z\d]+/gi, "-").toLowerCase()}-${teacher.periods}`;
+}

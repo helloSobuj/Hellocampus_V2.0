@@ -105,7 +105,10 @@ export function enrollmentStudent(enrollment: Enrollment): SchoolStudent {
   };
 }
 
-export function academicStudents(setup: AcademicSetup, year: number) {
+export function academicStudents(
+  setup: AcademicSetup,
+  year: number,
+): SchoolStudent[] {
   return [
     ...setup.enrollments
       .filter((record) => record.year === year)

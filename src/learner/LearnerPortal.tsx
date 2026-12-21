@@ -3,11 +3,17 @@ import { Shell } from "../shared/Shell";
 import { Heading, Icon, Modal, Tile, useLocale } from "../shared/ui";
 import { formatDate } from "../shared/formatDate";
 import {
-  attendanceKey,
+  studentAttendanceKey,
   loadAttendance,
   type Status,
 } from "../school/attendance-store";
-import { paymentsData, studentsData } from "../school/data";
+import { paymentsData, studentsData, type SchoolStudent } from "../school/data";
+import { academicStudents, demoYear } from "../school/academic-data";
+import { studentId as recordStudentId } from "../school/detail-records";
+import { stuClsLabel } from "../school/lists";
+import { readOperations } from "../school/school-operations";
+import { RoutineAgenda } from "../school/RoutineAgenda";
+import { useRoutines } from "../school/use-routines";
 import type { SchoolIdentity } from "../school/SchoolOverview";
 import { lessons, readTeacherRecords } from "../teacher/teacher-data";
 import "../shared/base.css";
@@ -90,9 +96,11 @@ function RecordList({
 export default function LearnerPortal({
   school,
   role,
+  previewStudentId,
 }: {
   school: SchoolIdentity;
   role: "guardian" | "student";
+  previewStudentId?: string;
 }) {
   const studentMode = role === "student";
   const { t, bn, num } = useLocale();
@@ -105,18 +113,31 @@ export default function LearnerPortal({
   const [homework, setHomework] = useState(
     () => readTeacherRecords(school.id).homework,
   );
-  const child = linkedChildren[studentMode ? 0 : childIndex];
+  const [previewChild] = useState(() => {
+    if (!previewStudentId) return undefined;
+    const { academic } = readOperations(school.id);
+    return academic.sessions
+      .flatMap(({ year }) => academicStudents(academic, year))
+      .find((student) => recordStudentId(student) === previewStudentId);
+  });
+  const [routines] = useRoutines(school.id);
+  const child: SchoolStudent =
+    previewChild ?? linkedChildren[studentMode ? 0 : childIndex];
+  const childYear = "year" in child ? (child.year ?? demoYear) : demoYear;
+  const publishedRoutine = routines[childYear]?.published;
+  const routineRows =
+    publishedRoutine?.slots.filter(
+      ({ slot }) => slot.grade === child.cls && slot.section === child.sec,
+    ) ?? [];
+  const usePublished = Boolean(publishedRoutine) || childYear !== demoYear;
   const group = child.cls + child.sec;
-  const studentId = group + "-" + child.roll;
+  const studentId = child.id ?? group + "-" + child.roll;
   const [completed, setCompleted] = useState(() =>
     studentMode ? readCompletedHomework(school.id, studentId) : [],
   );
   const [progressError, setProgressError] = useState(false);
   const childName = t(child.name, child.bn);
-  const childClass = t(
-    "Class " + group,
-    num(child.cls) + " শ্রেণি · " + (child.sec === "A" ? "ক" : "খ"),
-  );
+  const childClass = stuClsLabel(child, bn);
   function pageTitle(destination: Page) {
     if (studentMode && destination === "dashboard")
       return t("Student overview", "শিক্ষার্থী ড্যাশবোর্ড");
@@ -128,7 +149,8 @@ export default function LearnerPortal({
   const adminUrl = school.preview
     ? `/school.html?school=${school.id}`
     : "/school.html";
-  const guardianName = t("Demo guardian", "ডেমো অভিভাবক");
+  const guardianName =
+    previewChild?.guardian ?? t("Demo guardian", "ডেমো অভিভাবক");
   const statusLabels: Record<Status, string> = {
     present: t("Present", "উপস্থিত"),
     absent: t("Absent", "অনুপস্থিত"),
@@ -187,13 +209,16 @@ export default function LearnerPortal({
     .flatMap(([key, status]) => {
       const date = key.slice(0, 10);
       return /^\d{4}-\d{2}-\d{2}$/.test(date) &&
-        key === attendanceKey(date, child.cls, child.sec, child.roll)
+        key === studentAttendanceKey(date, child)
         ? [{ date, status }]
         : [];
     })
     .sort((a, b) => b.date.localeCompare(a.date));
   const childHomework = homework
-    .filter((work) => work.published && work.group === group)
+    .filter(
+      (work) =>
+        childYear === demoYear && work.published && work.group === group,
+    )
     .sort((a, b) => a.due.localeCompare(b.due));
   const childLessons = lessons.filter((lesson) => lesson.group === group);
   const childNotices = notices.filter(
@@ -204,10 +229,7 @@ export default function LearnerPortal({
   const receipt =
     !studentMode &&
     paymentsData.find(
-      (payment) =>
-        payment.name === child.name &&
-        payment.clsEn ===
-          `Class ${group} · Roll ${String(child.roll).padStart(2, "0")}`,
+      (payment) => payment.studentId === recordStudentId(child),
     );
   const weekdays = [
     t("Sunday", "রবিবার"),
@@ -300,7 +322,7 @@ export default function LearnerPortal({
               {childClass} · {t("Roll", "রোল")} {num(child.roll)}
             </small>
           </div>
-          {!studentMode && (
+          {!studentMode && !previewChild && (
             <label>
               {t("Select child", "সন্তান বাছুন")}
               <select
@@ -470,26 +492,36 @@ export default function LearnerPortal({
               title={t("Weekly schedule", "সাপ্তাহিক রুটিন")}
               tone="blue"
             />
-            <RecordList
-              rows={childLessons.map((lesson) => ({
-                id: lesson.day + "-" + lesson.time,
-                title: t("Mathematics", "গণিত"),
-                detail: weekdays[lesson.day],
-                aside: (
-                  <time>
-                    {lesson.time
-                      .split(":")
-                      .map((part) =>
-                        Number(part).toLocaleString(bn ? "bn-BD" : "en", {
-                          minimumIntegerDigits: 2,
-                        }),
-                      )
-                      .join(":")}
-                  </time>
-                ),
-              }))}
-              empty={t("No scheduled lessons", "নির্ধারিত ক্লাস নেই")}
-            />
+            {usePublished ? (
+              <RoutineAgenda
+                rows={routineRows}
+                empty={t(
+                  "No routine has been published for this class and section.",
+                  "এই শ্রেণি ও শাখার রুটিন এখনও প্রকাশিত হয়নি।",
+                )}
+              />
+            ) : (
+              <RecordList
+                rows={childLessons.map((lesson) => ({
+                  id: lesson.day + "-" + lesson.time,
+                  title: t("Mathematics", "গণিত"),
+                  detail: weekdays[lesson.day],
+                  aside: (
+                    <time>
+                      {lesson.time
+                        .split(":")
+                        .map((part) =>
+                          Number(part).toLocaleString(bn ? "bn-BD" : "en", {
+                            minimumIntegerDigits: 2,
+                          }),
+                        )
+                        .join(":")}
+                    </time>
+                  ),
+                }))}
+                empty={t("No scheduled lessons", "নির্ধারিত ক্লাস নেই")}
+              />
+            )}
           </section>
         )}
 

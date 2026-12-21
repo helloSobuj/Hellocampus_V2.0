@@ -521,18 +521,10 @@ export function DashboardView({
               <div className="card-title">
                 {t("Today's Routine", "আজকের রুটিন")}
               </div>
-              <div className="card-sub">
-                <span>{t("Sunday", "রবিবার")}</span> ·{" "}
-                <span className="js-num" data-raw="08 Dec">
-                  {number("08 Dec")}
-                </span>
-              </div>
+              <div className="card-sub">{slots["routineDate"]}</div>
             </div>
             <div className="sp"></div>
-            <span className="chip green">
-              <span className="live-dot"></span>
-              <span>{t("LIVE", "চলছে")}</span>
-            </span>
+            {slots["routineLive"]}
           </div>
           <div id="routineList">{slots["routineList"]}</div>
         </section>
