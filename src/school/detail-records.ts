@@ -10,7 +10,10 @@ import {
   type SchoolTeacher,
   teacherId,
 } from "./data";
-import { studentAttendanceKey, type Status } from "./attendance-store";
+import {
+  studentAttendanceKey,
+  type AttendanceRegister,
+} from "./attendance-store";
 import { demoYear, type AcademicSession } from "./academic-data";
 import type { SchoolIdentity } from "./SchoolOverview";
 
@@ -63,7 +66,7 @@ export function readSchoolDetails({
   session: AcademicSession;
   routine: Routine;
   teachers: SchoolTeacher[];
-  attendance: Record<string, Status>;
+  attendance: AttendanceRegister;
   school: SchoolIdentity;
   date: string;
   t: (en: string, bn: string) => string;

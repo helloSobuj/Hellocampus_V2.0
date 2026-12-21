@@ -1,8 +1,10 @@
+import { AttendanceLinks } from "./AttendanceReports";
 import type { LayoutProps } from "./layout";
 export function AttendanceView({
   t,
   session,
   number,
+  navigate,
   actions,
   slots,
   visible,
@@ -14,6 +16,7 @@ export function AttendanceView({
   );
   return (
     <>
+      <AttendanceLinks navigate={navigate} />
       <div className="bento view" id="viewAttendance">
         <section
           className="card g12"
@@ -135,6 +138,7 @@ export function AttendanceView({
               No students in this section yet. Try another class or section.
             </span>
           </div>
+          {slots.attCorrectionReason}
           <div
             style={{
               display: "flex",

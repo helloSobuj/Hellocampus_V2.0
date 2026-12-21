@@ -18,10 +18,8 @@ import {
 } from "./detail-photos";
 import {
   studentAttendanceKey,
-  loadAttendance,
-  saveAttendance,
   statuses,
-  type Status,
+  type AttendanceIssue,
 } from "./attendance-store";
 import {
   academicStudents,
@@ -75,6 +73,12 @@ import { DashboardView } from "./DashboardView";
 import { StudentsView } from "./StudentsView";
 import { TeachersView } from "./TeachersView";
 import { AttendanceView } from "./AttendanceView";
+import { AttendanceReports } from "./AttendanceReports";
+import {
+  AttendanceCorrectionInput,
+  attendanceIssueText,
+} from "./AttendanceCorrectionInput";
+import { useAttendanceRegister } from "./use-attendance-register";
 import { SchoolChart } from "./charts";
 import { schoolLists, stuClsLabel, toBn } from "./lists";
 import { teachersData, paymentsData, type SchoolStudent } from "./data";
@@ -220,12 +224,10 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
     attTakeSection: "A",
     attTakeDate: sessionDate("2026-12-08", session.year),
   });
-  const [savedAttendance, setSavedAttendance] = useState(() =>
-    loadAttendance(school.id),
-  );
-  const [attendance, setAttendance] =
-    useState<Record<string, Status>>(savedAttendance);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const register = useAttendanceRegister(school.id);
+  const savedAttendance = register.ledger.register;
+  const [correctionReason, setCorrectionReason] = useState("");
+  const [saveIssue, setSaveIssue] = useState<AttendanceIssue>();
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -330,7 +332,8 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
     setFields((current) => ({ ...current, [name]: value }));
     if (name.startsWith("attTake")) {
       setSaved(false);
-      setSaveFailed(false);
+      setSaveIssue(undefined);
+      setCorrectionReason("");
     }
   };
   const studentClassLabel = (student: SchoolStudent) => {
@@ -394,7 +397,9 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
     late: t("Late", "দেরি"),
   };
   const tones = { present: "green", absent: "rose", late: "amber" };
-  const statusOf = (s: SchoolStudent) => attendance[key(s)] ?? "present";
+  const rosterKeys = roster.map(key);
+  const needsCorrectionReason = register.needsReason(rosterKeys);
+  const statusOf = (s: SchoolStudent) => register.status(key(s)) ?? "present";
   const counts = statuses.map(
     (status) =>
       number(roster.filter((s) => statusOf(s) === status).length) +
@@ -586,12 +591,18 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
       "1:" + Math.round(1284 / (68 + teachers.length - teachersData.length)),
     ),
     attTakeDateLabel: dateLabel,
-    attSaveError: saveFailed && (
+    attCorrectionReason: needsCorrectionReason && (
+      <AttendanceCorrectionInput
+        reason={correctionReason}
+        change={(value) => {
+          setCorrectionReason(value);
+          setSaveIssue(undefined);
+        }}
+      />
+    ),
+    attSaveError: saveIssue && (
       <span className="chip rose" role="alert">
-        {t(
-          "Could not save attendance on this device.",
-          "এই ডিভাইসে হাজিরা সংরক্ষণ করা যায়নি।",
-        )}
+        {attendanceIssueText(saveIssue, t)}
       </span>
     ),
     attTakeSavedText:
@@ -632,7 +643,8 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
               }
               aria-pressed={statusOf(s) === status}
               onClick={() => {
-                setAttendance((current) => ({ ...current, [key(s)]: status }));
+                register.mark([key(s)], status);
+                setSaveIssue(undefined);
                 setSaved(false);
               }}
             >
@@ -685,28 +697,21 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
       scrollToSection("sec-tea-directory");
     },
     attMarkAllBtn: () => {
-      setAttendance((current) => ({
-        ...current,
-        ...Object.fromEntries(roster.map((s) => [key(s), "present"])),
-      }));
+      register.mark(rosterKeys, "present");
+      setSaveIssue(undefined);
       setSaved(false);
     },
     attSaveBtn: () => {
       if (!roster.length || !attendanceDate) return;
-      try {
-        saveAttendance(
-          school.id,
-          Object.fromEntries(
-            roster.map((student) => [key(student), statusOf(student)]),
-          ),
-        );
-        setSavedAttendance(loadAttendance(school.id));
-        setSaved(true);
-        setSaveFailed(false);
-      } catch {
-        setSaved(false);
-        setSaveFailed(true);
-      }
+      const issue = register.submit(
+        rosterKeys,
+        { name: school.adminName, role: "school-admin" },
+        correctionReason,
+        "present",
+      );
+      setSaveIssue(issue);
+      setSaved(!issue);
+      if (!issue || issue === "stale") setCorrectionReason("");
     },
     attQuickTakeBtn: () => scrollToSection("sec-take-attendance"),
     openDueFees: () => navigate("fees/due"),
@@ -944,6 +949,16 @@ export function SchoolApp({ identity }: { identity?: SchoolIdentity }) {
             <OutstandingFees
               students={students}
               photos={photos}
+              navigate={navigate}
+            />
+          ) : route === "attendance" &&
+            (section === "reports" || section === "history") ? (
+            <AttendanceReports
+              academic={academic}
+              register={savedAttendance}
+              corrections={register.ledger.corrections}
+              initialMonth={attendanceDate || today}
+              view={section}
               navigate={navigate}
             />
           ) : route === "attendance" && section === "pending" ? (

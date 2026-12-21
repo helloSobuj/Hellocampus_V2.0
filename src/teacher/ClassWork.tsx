@@ -2,11 +2,15 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Heading, Icon, useLocale } from "../shared/ui";
 import {
   attendanceKey,
-  loadAttendance,
-  saveAttendance,
   statuses,
   type Status,
 } from "../school/attendance-store";
+import { useAttendanceRegister } from "../school/use-attendance-register";
+import {
+  AttendanceCorrectionInput,
+  attendanceIssueText,
+} from "../school/AttendanceCorrectionInput";
+import { demoYear } from "../school/academic-data";
 import {
   assignments,
   demoDate,
@@ -72,11 +76,18 @@ function Feedback({
   );
 }
 
-export function TeacherAttendance({ schoolId }: { schoolId: string }) {
+export function TeacherAttendance({
+  schoolId,
+  teacherName,
+}: {
+  schoolId: string;
+  teacherName: string;
+}) {
   const { num, t } = useLocale();
   const [group, setGroup] = useState<Assignment>(assignments[0]);
   const [date, setDate] = useState(demoDate);
-  const [draft, setDraft] = useState(() => loadAttendance(schoolId));
+  const register = useAttendanceRegister(schoolId);
+  const [reason, setReason] = useState("");
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
   const students = rosterFor(group);
   const names: Record<Status, string> = {
@@ -86,35 +97,32 @@ export function TeacherAttendance({ schoolId }: { schoolId: string }) {
   };
   const key = (roll: number) =>
     attendanceKey(date, group.grade, group.section, roll);
-  const marked = students.filter((student) => draft[key(student.roll)]).length;
+  const keys = students.map((student) => key(student.roll));
+  const marked = keys.filter((key) => register.status(key)).length;
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!date || marked !== students.length) return;
-    try {
-      saveAttendance(
-        schoolId,
-        Object.fromEntries(
-          students.map((student) => [
-            key(student.roll),
-            draft[key(student.roll)],
-          ]),
-        ),
-      );
-      setMessage({
-        text: t(
-          "Attendance saved on this device.",
-          "এই ডিভাইসে হাজিরা সংরক্ষণ হয়েছে।",
-        ),
-      });
-    } catch {
-      setMessage({
-        text: t(
-          "Could not save attendance on this device.",
-          "এই ডিভাইসে হাজিরা সংরক্ষণ করা যায়নি।",
-        ),
-        error: true,
-      });
-    }
+    if (
+      !date.startsWith(demoYear + "-") ||
+      !keys.length ||
+      marked !== students.length
+    )
+      return;
+    const issue = register.submit(
+      keys,
+      { name: teacherName, role: "teacher" },
+      reason,
+    );
+    if (!issue || issue === "stale") setReason("");
+    setMessage(
+      issue
+        ? { text: attendanceIssueText(issue, t), error: true }
+        : {
+            text: t(
+              "Attendance saved on this device.",
+              "এই ডিভাইসে হাজিরা সংরক্ষণ হয়েছে।",
+            ),
+          },
+    );
   }
   return (
     <form className="card teacher-work-form" onSubmit={submit}>
@@ -126,6 +134,7 @@ export function TeacherAttendance({ schoolId }: { schoolId: string }) {
         group={group}
         change={(value) => {
           setGroup(value);
+          setReason("");
           setMessage(undefined);
         }}
       >
@@ -135,9 +144,12 @@ export function TeacherAttendance({ schoolId }: { schoolId: string }) {
             className="input"
             type="date"
             required
+            min={demoYear + "-01-01"}
+            max={demoYear + "-12-31"}
             value={date}
             onChange={(event) => {
               setDate(event.target.value);
+              setReason("");
               setMessage(undefined);
             }}
           />
@@ -146,15 +158,7 @@ export function TeacherAttendance({ schoolId }: { schoolId: string }) {
           type="button"
           className="teacher-secondary"
           onClick={() => {
-            setDraft((current) => ({
-              ...current,
-              ...Object.fromEntries(
-                students.map((student) => [
-                  key(student.roll),
-                  "present" as const,
-                ]),
-              ),
-            }));
+            register.mark(keys, "present");
             setMessage(undefined);
           }}
         >
@@ -183,12 +187,9 @@ export function TeacherAttendance({ schoolId }: { schoolId: string }) {
                   type="button"
                   key={status}
                   className="teacher-secondary"
-                  aria-pressed={draft[key(student.roll)] === status}
+                  aria-pressed={register.status(key(student.roll)) === status}
                   onClick={() => {
-                    setDraft((current) => ({
-                      ...current,
-                      [key(student.roll)]: status,
-                    }));
+                    register.mark([key(student.roll)], status);
                     setMessage(undefined);
                   }}
                 >
@@ -199,6 +200,15 @@ export function TeacherAttendance({ schoolId }: { schoolId: string }) {
           </li>
         ))}
       </ul>
+      {register.needsReason(keys) && (
+        <AttendanceCorrectionInput
+          reason={reason}
+          change={(value) => {
+            setReason(value);
+            setMessage(undefined);
+          }}
+        />
+      )}
       <div className="teacher-submit">
         <button
           className="btn-primary"

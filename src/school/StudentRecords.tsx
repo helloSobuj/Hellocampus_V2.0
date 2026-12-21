@@ -1,5 +1,5 @@
 import { Icon, Tile, useLocale } from "../shared/ui";
-import { type Status } from "./attendance-store";
+import { type AttendanceRegister, type Status } from "./attendance-store";
 import { paymentsData, type SchoolStudent } from "./data";
 import { getSchoolPhoto, type SchoolPhotos } from "./detail-photos";
 import { studentId } from "./detail-records";
@@ -197,7 +197,7 @@ export function StudentHistory({
   student: SchoolStudent;
   photos: SchoolPhotos;
   kind: "attendance" | "fees";
-  attendance: Record<string, Status>;
+  attendance: AttendanceRegister;
   navigate: Navigate;
 }) {
   const { t, num, bn } = useLocale();
@@ -209,7 +209,9 @@ export function StudentHistory({
       : t("Fee records", "ফি রেকর্ড");
   const suffix = "-" + id;
   const records = Object.entries(attendance)
-    .filter(([key]) => key.endsWith(suffix))
+    .flatMap(([key, status]) =>
+      status && key.slice(10) === suffix ? [[key, status] as const] : [],
+    )
     .sort(([a], [b]) => b.localeCompare(a));
   const due = getDueFees([student])[0];
   const payments = paymentsData.filter((payment) => payment.studentId === id);

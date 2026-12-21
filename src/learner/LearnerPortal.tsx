@@ -208,7 +208,8 @@ export default function LearnerPortal({
   const childAttendance = Object.entries(attendance)
     .flatMap(([key, status]) => {
       const date = key.slice(0, 10);
-      return /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+      return status &&
+        /^\d{4}-\d{2}-\d{2}$/.test(date) &&
         key === studentAttendanceKey(date, child)
         ? [{ date, status }]
         : [];

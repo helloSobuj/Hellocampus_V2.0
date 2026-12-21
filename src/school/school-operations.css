@@ -362,3 +362,19 @@
 .school-students-full {
   grid-column: 1 / -1;
 }
+
+.attendance-navigation {
+  margin-bottom: 14px;
+}
+
+.attendance-report .btn-primary:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.attendance-report .attendance-reason-cell {
+  min-width: 12rem;
+  max-width: 20rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

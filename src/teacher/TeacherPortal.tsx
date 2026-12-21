@@ -578,7 +578,9 @@ export default function TeacherPortal({ school }: { school: SchoolIdentity }) {
           </>
         )}
         {page === "routine" && <Routine routines={routines} />}
-        {page === "attendance" && <TeacherAttendance schoolId={school.id} />}
+        {page === "attendance" && (
+          <TeacherAttendance schoolId={school.id} teacherName={teacherName} />
+        )}
         {page === "homework" && (
           <HomeworkView
             items={records.homework}
